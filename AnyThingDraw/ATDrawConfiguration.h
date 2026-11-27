@@ -131,7 +131,7 @@ struct SetListStruct
 			ATDrawAtomic<bool> shift[3];
 			ATDrawAtomic<bool> alt[3];
 			ATDrawAtomic<bool> win[3];
-		} freeze, penetrate, recall, endShow, previousPage, nextPage;
+		} freeze, penetrate, toggleMode, recall, endShow, previousPage, nextPage;
 	}shortcut;
 #pragma endregion
 

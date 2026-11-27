@@ -496,7 +496,7 @@ void DrawScreen()
 			atdrawLoadImage(&floating_icon[10], L"PNG", L"icon10");
 
 			atdrawLoadImage(&floating_icon[30], L"PNG", L"icon6", 30, 30, true);
-			atdrawLoadImage(&floating_icon[31], L"PNG", L"icon23", 30, 30, true);	// 冻屏（雪花）
+			atdrawLoadImage(&floating_icon[8], L"PNG", L"icon8", 30, 30, true);
 
 			atdrawLoadImage(&floating_icon[11], L"PNG", L"icon11", 20, 20, true);
 			atdrawLoadImage(&floating_icon[12], L"PNG", L"icon12", 20, 20, true);
@@ -4797,9 +4797,9 @@ if (stateMode.StateModeSelect != StateModeSelectEnum::ATDrawSelection && stateMo
 						{
 							hiex::EasyX_Gdiplus_RoundRect((float)floating_windows.width - 96 + 4, (float)floating_windows.height - 256 + 50, 88, 40, 20, 20, RGBA(98, 175, 82, 255), 2.5, false, SmoothingModeHighQuality, &background);
 
-							ChangeColor(floating_icon[31], RGBA(98, 175, 82, 255));
+							ChangeColor(floating_icon[8], RGBA(98, 175, 82, 255));
 
-							hiex::TransparentImage(&background, floating_windows.width - 96 + 10, floating_windows.height - 256 + 54, &floating_icon[31]);
+							hiex::TransparentImage(&background, floating_windows.width - 96 + 10, floating_windows.height - 256 + 54, &floating_icon[8]);
 
 							Gdiplus::Font gp_font(&HarmonyOS_fontFamily, 20, FontStyleRegular, UnitPixel);
 							SolidBrush WordBrush(hiex::ConvertToGdiplusColor(RGBA(98, 175, 82, 255), false));
@@ -4814,9 +4814,9 @@ if (stateMode.StateModeSelect != StateModeSelectEnum::ATDrawSelection && stateMo
 						}
 						else
 						{
-							ChangeColor(floating_icon[31], RGBA(130, 130, 130, 255));
+							ChangeColor(floating_icon[8], RGBA(130, 130, 130, 255));
 
-							hiex::TransparentImage(&background, floating_windows.width - 96 + 10, floating_windows.height - 256 + 54, &floating_icon[31]);
+							hiex::TransparentImage(&background, floating_windows.width - 96 + 10, floating_windows.height - 256 + 54, &floating_icon[8]);
 
 							Gdiplus::Font gp_font(&HarmonyOS_fontFamily, 20, FontStyleRegular, UnitPixel);
 							SolidBrush WordBrush(hiex::ConvertToGdiplusColor(RGBA(130, 130, 130, 255), false));
@@ -4836,9 +4836,9 @@ if (stateMode.StateModeSelect != StateModeSelectEnum::ATDrawSelection && stateMo
 						{
 							hiex::EasyX_Gdiplus_RoundRect((float)floating_windows.width - 96 + 4, (float)floating_windows.height - 256 + 50, 88, 40, 20, 20, RGBA(98, 175, 82, 255), 2.5, false, SmoothingModeHighQuality, &background);
 
-							ChangeColor(floating_icon[31], RGBA(98, 175, 82, 255));
+							ChangeColor(floating_icon[8], RGBA(98, 175, 82, 255));
 
-							hiex::TransparentImage(&background, floating_windows.width - 96 + 10, floating_windows.height - 256 + 54, &floating_icon[31]);
+							hiex::TransparentImage(&background, floating_windows.width - 96 + 10, floating_windows.height - 256 + 54, &floating_icon[8]);
 
 							Gdiplus::Font gp_font(&HarmonyOS_fontFamily, 20, FontStyleRegular, UnitPixel);
 							SolidBrush WordBrush(hiex::ConvertToGdiplusColor(RGBA(98, 175, 82, 255), false));
@@ -4853,9 +4853,9 @@ if (stateMode.StateModeSelect != StateModeSelectEnum::ATDrawSelection && stateMo
 						}
 						else
 						{
-							ChangeColor(floating_icon[31], RGBA(130, 130, 130, 255));
+							ChangeColor(floating_icon[8], RGBA(130, 130, 130, 255));
 
-							hiex::TransparentImage(&background, floating_windows.width - 96 + 10, floating_windows.height - 256 + 54, &floating_icon[31]);
+							hiex::TransparentImage(&background, floating_windows.width - 96 + 10, floating_windows.height - 256 + 54, &floating_icon[8]);
 
 							Gdiplus::Font gp_font(&HarmonyOS_fontFamily, 20, FontStyleRegular, UnitPixel);
 							SolidBrush WordBrush(hiex::ConvertToGdiplusColor(RGBA(130, 130, 130, 255), false));

@@ -477,6 +477,7 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 				setlist.presetSetting.autoDefaultWidth = true;
 				setlist.presetSetting.defaultBrush1Width = 3.0f;
 				setlist.presetSetting.defaultHighlighter1Width = 35.0f;
+				setlist.presetSetting.dailyRefreshBrushWidth = 8.0f;
 			}
 
 			// 插件
@@ -522,6 +523,11 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 				setShortcutSlot(setlist.shortcut.freeze, 0, 'Q', true);
 				setShortcutSlot(setlist.shortcut.freeze, 1, 0);
 				setShortcutSlot(setlist.shortcut.freeze, 2, 0);
+
+				// 切换选择和批注（纯修饰键组合：Ctrl + Win + Alt）
+				setShortcutSlot(setlist.shortcut.toggleMode, 0, 0, true, false, true, true);
+				setShortcutSlot(setlist.shortcut.toggleMode, 1, 0);
+				setShortcutSlot(setlist.shortcut.toggleMode, 2, 0);
 
 				// 穿透
 				setShortcutSlot(setlist.shortcut.penetrate, 0, 'E', true);
@@ -623,29 +629,33 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 	{
 		//PptCOM 组件加载
 		{
-			// 安装包已放置 PptCOM.dll 时直接使用；便携版（缺失时）才从资源释放
+			// 安装包已放置 PptCOM.dll 时直接使用；便携版优先释放到 exe 同目录（COM 激活按 exe 目录解析 PptCOM.dll）
 			wstring pptComPath = globalPath + L"PptCOM.dll";
 			if (_waccess(pptComPath.c_str(), 0) != 0)
 			{
-				// 安装目录只读（Program Files）时回退到用户数据目录释放
-				pptComPath = userDataPath + L"PptCOM.dll";
-				if (_waccess(pptComPath.c_str(), 0) != 0)
+				// 先尝试释放到安装目录；Program Files 不可写时再回退到用户数据目录
+				if (!ExtractResource(pptComPath.c_str(), L"DLL", MAKEINTRESOURCE(222)))
 				{
-					if (!ExtractResource(pptComPath.c_str(), L"DLL", MAKEINTRESOURCE(222)))
-						ATDrawLogger->warn("[主线程][ATDrawMain] 解压PptCOM.dll失败（安装目录与用户目录均不可写）");
+					pptComPath = userDataPath + L"PptCOM.dll";
+					if (_waccess(pptComPath.c_str(), 0) != 0)
+					{
+						if (!ExtractResource(pptComPath.c_str(), L"DLL", MAKEINTRESOURCE(222)))
+							ATDrawLogger->warn("[主线程][ATDrawMain] 解压PptCOM.dll失败（安装目录与用户目录均不可写）");
+					}
 				}
 			}
-
+			
 			ACTCTX actCtx = { 0 };
 			actCtx.cbSize = sizeof(actCtx);
 			actCtx.dwFlags = ACTCTX_FLAG_RESOURCE_NAME_VALID | ACTCTX_FLAG_HMODULE_VALID;
 			actCtx.lpResourceName = MAKEINTRESOURCE(221);
 			actCtx.hModule = GetModuleHandle(NULL);
-
+			
 			hActCtx = CreateActCtx(&actCtx);
 			ActivateActCtx(hActCtx, &ulCookie);
-
+			
 			HMODULE hModule = LoadLibraryW(pptComPath.c_str());
+			if (!hModule) ATDrawLogger->error("[主线程][ATDrawMain] 加载PptCOM.dll失败 Error " + to_string(GetLastError()));
 		}
 
 		ATDrawLogger->info("[主线程][ATDrawMain] COM初始化完成");

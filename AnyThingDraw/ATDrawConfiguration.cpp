@@ -249,6 +249,8 @@ bool ReadSetting()
 				setlist.presetSetting.dailyRefreshEnable = setlistVal["Preset"]["DailyRefreshEnable"].asBool();
 			if (setlistVal["Preset"].isMember("DailyRefreshBrushWidth") && setlistVal["Preset"]["DailyRefreshBrushWidth"].isDouble())
 				setlist.presetSetting.dailyRefreshBrushWidth = static_cast<float>(setlistVal["Preset"]["DailyRefreshBrushWidth"].asDouble());
+				if (setlist.presetSetting.dailyRefreshBrushWidth <= 0.0f) setlist.presetSetting.dailyRefreshBrushWidth = 8.0f;
+				if (setlist.presetSetting.dailyRefreshBrushWidth == 5.0f) setlist.presetSetting.dailyRefreshBrushWidth = 8.0f;
 			if (setlistVal["Preset"].isMember("DailyRefreshLastDate") && setlistVal["Preset"]["DailyRefreshLastDate"].isString())
 				setlist.presetSetting.dailyRefreshLastDate = utf8ToUtf16(setlistVal["Preset"]["DailyRefreshLastDate"].asString());
 		}
@@ -379,6 +381,7 @@ bool ReadSetting()
 
 			readShortcut("Freeze", setlist.shortcut.freeze);
 			readShortcut("Penetrate", setlist.shortcut.penetrate);
+			readShortcut("ToggleMode", setlist.shortcut.toggleMode);
 			readShortcut("Recall", setlist.shortcut.recall);
 			readShortcut("EndShow", setlist.shortcut.endShow);
 			readShortcut("PreviousPage", setlist.shortcut.previousPage);
@@ -542,6 +545,7 @@ bool WriteSetting()
 
 			writeShortcut("Freeze", setlist.shortcut.freeze);
 			writeShortcut("Penetrate", setlist.shortcut.penetrate);
+			writeShortcut("ToggleMode", setlist.shortcut.toggleMode);
 			writeShortcut("Recall", setlist.shortcut.recall);
 			writeShortcut("EndShow", setlist.shortcut.endShow);
 			writeShortcut("PreviousPage", setlist.shortcut.previousPage);
