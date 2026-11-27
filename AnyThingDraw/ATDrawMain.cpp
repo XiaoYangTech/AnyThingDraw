@@ -135,10 +135,6 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 		{
 			// 获取插件存储路径
 			{
-				/*
-				wchar_t buffer[MAX_PATH];
-				if (GetEnvironmentVariableW(L"ProgramData", buffer, MAX_PATH) != 0) pluginPath = buffer;
-				else pluginPath = L"C:\\ProgramData";*/
 
 				pluginPath = userDataPath + L"Plugin\\";
 			}
@@ -262,245 +258,6 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 		if (targetArchitecture == L"win64" && programArchitecture != L"win64") inconsistentArchitecture = true;
 		if (targetArchitecture == L"win32" && programArchitecture != L"win32") inconsistentArchitecture = true;
 	}
-	// 程序自动更新
-	{
-		if (_waccess((userDataPath + L"update.json").c_str(), 4) == 0)
-		{
-			wstring tedition, representation;
-			string thash_md5, thash_sha256;
-			wstring old_name;
-
-			bool flag = true;
-			string jsonContent;
-
-			HANDLE fileHandle = NULL;
-			if (OccupyFileForRead(&fileHandle, userDataPath + L"update.json"))
-			{
-				LARGE_INTEGER fileSize;
-				if (flag && !GetFileSizeEx(fileHandle, &fileSize)) flag = false;
-
-				if (flag)
-				{
-					DWORD dwSize = static_cast<DWORD>(fileSize.QuadPart);
-					jsonContent = string(dwSize, '\0');
-
-					DWORD bytesRead = 0;
-					if (flag && SetFilePointer(fileHandle, 0, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER) flag = false;
-					if (flag && (!ReadFile(fileHandle, &jsonContent[0], dwSize, &bytesRead, NULL) || bytesRead != dwSize)) flag = false;
-					if (flag && jsonContent.compare(0, 3, "\xEF\xBB\xBF") == 0) jsonContent = jsonContent.substr(3);
-				}
-			}
-			else flag = false;
-			UnOccupyFile(&fileHandle);
-
-			Json::Value updateVal;
-			if (flag)
-			{
-				istringstream jsonContentStream(jsonContent);
-				Json::CharReaderBuilder readerBuilder;
-				string jsonErr;
-
-				if (Json::parseFromStream(readerBuilder, jsonContentStream, &updateVal, &jsonErr))
-				{
-					if (updateVal.isMember("edition") && updateVal["edition"].isString()) tedition = utf8ToUtf16(updateVal["edition"].asString());
-					else flag = false;
-
-					if (updateVal.isMember("representation") && updateVal["representation"].isString()) representation = utf8ToUtf16(updateVal["representation"].asString());
-					else flag = false;
-
-					if (updateVal.isMember("hash") && updateVal["hash"].isObject())
-					{
-						if (updateVal["hash"].isMember("md5") && updateVal["hash"]["md5"].isString()) thash_md5 = updateVal["hash"]["md5"].asString();
-						else flag = false;
-						if (updateVal["hash"].isMember("sha256") && updateVal["hash"]["sha256"].isString()) thash_sha256 = updateVal["hash"]["sha256"].asString();
-						else flag = false;
-					}
-					else flag = false;
-
-					if (updateVal.isMember("old_name") && updateVal["old_name"].isString()) old_name = utf8ToUtf16(updateVal["old_name"].asString());
-				}
-				else flag = false;
-			}
-
-			string hash_md5, hash_sha256;
-			if (flag)
-			{
-				{
-					hashwrapper* myWrapper = new md5wrapper();
-					hash_md5 = myWrapper->getHashFromFileW(GetCurrentExePath());
-					delete myWrapper;
-				}
-				{
-					hashwrapper* myWrapper = new sha256wrapper();
-					hash_sha256 = myWrapper->getHashFromFileW(GetCurrentExePath());
-					delete myWrapper;
-				}
-			}
-
-			if (flag && tedition == editionDate && hash_md5 == thash_md5 && hash_sha256 == thash_sha256)
-			{
-				//符合条件，开始替换版本
-				filesystem::path directory(globalPath);
-				wstring main_path = directory.parent_path().parent_path().wstring() + L"\\";
-
-				int times;
-				for (times = 0; times <= 20; times++)
-				{
-					if (!old_name.empty())
-					{
-						if (!isProcessRunning((main_path + old_name).c_str()))
-							break;
-					}
-					else
-					{
-						if (!isProcessRunning((main_path + L"AnyThingDraw.exe").c_str()))
-							break;
-					}
-
-					this_thread::sleep_for(chrono::milliseconds(100));
-				}
-				if (times > 20) goto fail;
-
-				error_code ec;
-				if (!old_name.empty()) filesystem::remove(main_path + old_name, ec);
-				else filesystem::remove(main_path + L"AnyThingDraw.exe", ec);
-
-				wstring target = main_path + L"AnyThingDraw" + L".exe";
-				filesystem::copy_file(globalPath + representation, target, filesystem::copy_options::overwrite_existing, ec);
-
-				ShellExecuteW(NULL, NULL, target.c_str(), NULL, NULL, SW_SHOWNORMAL);
-
-				return 0;
-			}
-			else flag = false;
-
-			if (!flag)
-			{
-			fail:
-				error_code ec;
-				filesystem::remove(userDataPath + L"update.json", ec);
-
-				filesystem::path directory(globalPath);
-				wstring main_path = directory.parent_path().parent_path().wstring() + L"\\";
-
-				if (!old_name.empty()) ShellExecuteW(NULL, NULL, (main_path + old_name).c_str(), NULL, NULL, SW_SHOWNORMAL);
-				else ShellExecuteW(NULL, NULL, (main_path + L"AnyThingDraw.exe").c_str(), NULL, NULL, SW_SHOWNORMAL);
-
-				return 0;
-			}
-		}
-		if (_waccess((userDataPath + L"installer\\update.json").c_str(), 4) == 0)
-		{
-			wstring tedition, path;
-			string thash_md5, thash_sha256;
-
-			bool flag = true;
-			bool mandatoryUpdate = false;
-			string jsonContent;
-
-			HANDLE fileHandle = NULL;
-			if (OccupyFileForRead(&fileHandle, userDataPath + L"installer\\update.json"))
-			{
-				LARGE_INTEGER fileSize;
-				if (flag && !GetFileSizeEx(fileHandle, &fileSize)) flag = false;
-
-				if (flag)
-				{
-					DWORD dwSize = static_cast<DWORD>(fileSize.QuadPart);
-					jsonContent = string(dwSize, '\0');
-
-					DWORD bytesRead = 0;
-					if (flag && SetFilePointer(fileHandle, 0, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER) flag = false;
-					if (flag && (!ReadFile(fileHandle, &jsonContent[0], dwSize, &bytesRead, NULL) || bytesRead != dwSize)) flag = false;
-					if (flag && jsonContent.compare(0, 3, "\xEF\xBB\xBF") == 0) jsonContent = jsonContent.substr(3);
-				}
-			}
-			else flag = false;
-			UnOccupyFile(&fileHandle);
-
-			Json::Value updateVal;
-			if (flag)
-			{
-				istringstream jsonContentStream(jsonContent);
-				Json::CharReaderBuilder readerBuilder;
-				string jsonErr;
-
-				if (Json::parseFromStream(readerBuilder, jsonContentStream, &updateVal, &jsonErr))
-				{
-					if (updateVal.isMember("edition") && updateVal["edition"].isString()) tedition = utf8ToUtf16(updateVal["edition"].asString());
-					else flag = false;
-
-					if (updateVal.isMember("path") && updateVal["path"].isString()) path = utf8ToUtf16(updateVal["path"].asString());
-					else flag = false;
-
-					if (updateVal.isMember("hash") && updateVal["hash"].isObject())
-					{
-						if (updateVal["hash"].isMember("md5") && updateVal["hash"]["md5"].isString()) thash_md5 = updateVal["hash"]["md5"].asString();
-						else flag = false;
-						if (updateVal["hash"].isMember("sha256") && updateVal["hash"]["sha256"].isString()) thash_sha256 = updateVal["hash"]["sha256"].asString();
-						else flag = false;
-					}
-					else flag = false;
-
-					if (updateVal.isMember("MandatoryUpdate") && updateVal["MandatoryUpdate"].isBool())
-						mandatoryUpdate = updateVal["MandatoryUpdate"].asBool();
-				}
-				else flag = false;
-			}
-
-			string hash_md5, hash_sha256;
-			if (flag)
-			{
-				{
-					hashwrapper* myWrapper = new md5wrapper();
-					hash_md5 = myWrapper->getHashFromFileW(globalPath + path);
-					delete myWrapper;
-				}
-				{
-					hashwrapper* myWrapper = new sha256wrapper();
-					hash_sha256 = myWrapper->getHashFromFileW(globalPath + path);
-					delete myWrapper;
-				}
-			}
-
-			if (flag && (tedition > editionDate || mandatoryUpdate) && _waccess((globalPath + path).c_str(), 0) == 0 && hash_md5 == thash_md5 && hash_sha256 == thash_sha256)
-			{
-				//符合条件，开始替换版本
-
-				updateVal["old_name"] = Json::Value(utf16ToUtf8(GetCurrentExeName()));
-				if (mandatoryUpdate) updateVal["MandatoryUpdate"] = Json::Value(false);
-
-				if (!OccupyFileForWrite(&fileHandle, userDataPath + L"installer\\update.json")) flag = false;
-				if (flag && SetFilePointer(fileHandle, 0, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER) flag = false;
-				if (flag && !SetEndOfFile(fileHandle)) flag = false;
-
-				if (flag)
-				{
-					Json::StreamWriterBuilder writerBuilder;
-					string jsonContent = "\xEF\xBB\xBF" + Json::writeString(writerBuilder, updateVal);
-
-					DWORD bytesWritten = 0;
-					if (!WriteFile(fileHandle, jsonContent.data(), static_cast<DWORD>(jsonContent.size()), &bytesWritten, NULL) || bytesWritten != jsonContent.size()) flag = false;
-				}
-				UnOccupyFile(&fileHandle);
-
-				if (flag)
-				{
-					HINSTANCE hInst = ShellExecuteW(NULL, NULL, (globalPath + path).c_str(), NULL, NULL, SW_SHOWNORMAL);
-					if ((INT_PTR)hInst > 32) return 0;
-					flag = false;
-				}
-			}
-			else flag = false;
-
-			if (!flag)
-			{
-				error_code ec;
-				filesystem::remove_all(userDataPath + L"installer", ec);
-			}
-		}
-	}
-
 	// 用户ID获取
 	{
 		userId = utf8ToUtf16(getDeviceGUID());
@@ -750,6 +507,48 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 				}
 			}
 
+			// 快捷键（槽 0 为主键，可自定义；槽 1/2 为附加默认键；未使用槽 vk=0）
+			{
+				auto setShortcutSlot = [](auto& binding, int slot, int vk, bool ctrl = false, bool shift = false, bool alt = false, bool win = false)
+				{
+					binding.vk[slot] = vk;
+					binding.ctrl[slot] = ctrl;
+					binding.shift[slot] = shift;
+					binding.alt[slot] = alt;
+					binding.win[slot] = win;
+				};
+
+				// 定格
+				setShortcutSlot(setlist.shortcut.freeze, 0, 'Q', true);
+				setShortcutSlot(setlist.shortcut.freeze, 1, 0);
+				setShortcutSlot(setlist.shortcut.freeze, 2, 0);
+
+				// 穿透
+				setShortcutSlot(setlist.shortcut.penetrate, 0, 'E', true);
+				setShortcutSlot(setlist.shortcut.penetrate, 1, 0);
+				setShortcutSlot(setlist.shortcut.penetrate, 2, 0);
+
+				// 撤销
+				setShortcutSlot(setlist.shortcut.recall, 0, 'Z', true);
+				setShortcutSlot(setlist.shortcut.recall, 1, 0);
+				setShortcutSlot(setlist.shortcut.recall, 2, 0);
+
+				// 结束放映
+				setShortcutSlot(setlist.shortcut.endShow, 0, VK_ESCAPE);
+				setShortcutSlot(setlist.shortcut.endShow, 1, 0);
+				setShortcutSlot(setlist.shortcut.endShow, 2, 0);
+
+				// 上一页：PgUp / 左 / 上（槽位固定 3，Backspace 按优先级放弃）
+				setShortcutSlot(setlist.shortcut.previousPage, 0, VK_PRIOR);
+				setShortcutSlot(setlist.shortcut.previousPage, 1, VK_LEFT);
+				setShortcutSlot(setlist.shortcut.previousPage, 2, VK_UP);
+
+				// 下一页：PgDn / 空格 / 右（槽位固定 3，下 / Enter 按优先级放弃）
+				setShortcutSlot(setlist.shortcut.nextPage, 0, VK_NEXT);
+				setShortcutSlot(setlist.shortcut.nextPage, 1, VK_SPACE);
+				setShortcutSlot(setlist.shortcut.nextPage, 2, VK_RIGHT);
+			}
+
 			// 设备类型自动检测：仅集成触控（一体机/智慧黑板内置屏）才自动配置
 			{
 				int digitizerStatus = GetSystemMetrics(SM_DIGITIZER);
@@ -990,6 +789,7 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 		thread(drawpad_main).detach();
 		thread(FreezeFrameWindow).detach();
 		thread(StateMonitoring).detach();
+	thread(DailyRefreshTick).detach();
 
 		// 放大API
 		if (magnificationCreateReady) thread(MagnifierThread).detach();

@@ -84,6 +84,11 @@ struct SetListStruct
 		ATDrawAtomic<bool> autoDefaultWidth;
 		ATDrawAtomic<float> defaultBrush1Width;
 		ATDrawAtomic<float> defaultHighlighter1Width;
+
+		// 每日刷新：每天 0 点自动把画笔恢复为红色、粗细为用户设定值
+		ATDrawAtomic<bool> dailyRefreshEnable;
+		ATDrawAtomic<float> dailyRefreshBrushWidth;
+		wstring dailyRefreshLastDate;
 	}presetSetting;
 #pragma endregion
 
@@ -114,6 +119,20 @@ struct SetListStruct
 			} keyboard;
 		} shortcutButton;
 	}component;
+#pragma endregion
+
+#pragma region 快捷键
+	struct
+	{
+		struct ShortcutBinding
+		{
+			ATDrawAtomic<int> vk[3];
+			ATDrawAtomic<bool> ctrl[3];
+			ATDrawAtomic<bool> shift[3];
+			ATDrawAtomic<bool> alt[3];
+			ATDrawAtomic<bool> win[3];
+		} freeze, penetrate, recall, endShow, previousPage, nextPage;
+	}shortcut;
 #pragma endregion
 
 #pragma region 插件
@@ -274,7 +293,6 @@ struct DdbInteractionSetListStruct
 	} intercept;
 };
 extern DdbInteractionSetListStruct ddbInteractionSetList;
-//bool DdbReadInteraction();
 bool DdbWriteInteraction(bool change, bool close);
 
 bool GetMemory();

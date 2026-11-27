@@ -44,5 +44,10 @@ extern HHOOK DrawpadHookCall;
 LRESULT CALLBACK DrawpadHookCallback(int nCode, WPARAM wParam, LPARAM lParam);
 void DrawpadInstallHook();
 
+// 快捷键捕获（供设置界面使用）：action 0..5 = 定格/穿透/撤销/结束放映/上一页/下一页，-1 空闲
+extern ATDrawAtomic<int> shortcutCaptureAction;
+extern ATDrawAtomic<unsigned> shortcutCaptureVk;   // 捕获到的 vk；0xFFFFFFFF 表示取消
+extern ATDrawAtomic<unsigned> shortcutCaptureMods; // bit0 ctrl bit1 shift bit2 alt bit3 win
+
 void ResetPrepareCanvas();
 int drawpad_main();

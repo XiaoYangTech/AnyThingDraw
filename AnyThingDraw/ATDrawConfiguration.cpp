@@ -72,7 +72,6 @@ bool UnOccupyFile(HANDLE* hFile)
 SetListStruct setlist;
 shared_mutex setlistUpdateMutex;
 Json::Value setlistVal;
-// 首次运行新版本：把安装目录中的旧配置迁移到用户数据目录
 // 统一设置文件：deploy / pptcom / memory 合并到 userDataPath\settings.json
 // 统一设置文件根对象：仅启动时加载一次，之后所有写函数都基于同一份内存对象合并，
 // 避免"读取旧副本 -> 写回"把其它写函数的改动覆盖掉（PPT/白板/画笔记忆设置丢失的根因）
@@ -110,60 +109,8 @@ static void MergeJsonValue(Json::Value& root, const Json::Value& add)
 		else root[k] = add[k];
 	}
 }
-static void MergeFileInto(Json::Value& root, const wstring& p)
-{
-	HANDLE h = NULL;
-	if (!OccupyFileForRead(&h, p)) return;
-	LARGE_INTEGER sz = {};
-	if (!GetFileSizeEx(h, &sz) || sz.QuadPart <= 0) { UnOccupyFile(&h); return; }
-	DWORD n = static_cast<DWORD>(sz.QuadPart);
-	string s(n, '\0');
-	DWORD read = 0;
-	SetFilePointer(h, 0, NULL, FILE_BEGIN);
-	bool ok = ReadFile(h, &s[0], n, &read, NULL) && read == n;
-	UnOccupyFile(&h);
-	if (!ok) return;
-	if (s.size() >= 3 && static_cast<unsigned char>(s[0]) == 0xEF) s = s.substr(3);
-	Json::CharReaderBuilder rb;
-	unique_ptr<Json::CharReader> reader(rb.newCharReader());
-	string errs;
-	Json::Value v;
-	if (reader->parse(s.data(), s.data() + s.size(), &v, &errs) && v.isObject()) MergeJsonValue(root, v);
-}
-// 旧版分散的 json 首次启动时合并进 settings.json
-static void MigrateLegacySetting()
-{
-	Json::Value& root = UnifiedRoot();
-	// 已有独立的 deploy 设置键就不再重复迁移（此前可能只写入了 PPT 配置）
-	if (root.isMember("Regular") || root.isMember("Preset") || root.isMember("Component")) return;
-	MergeFileInto(root, globalPath + L"opt\\deploy.json");
-	MergeFileInto(root, globalPath + L"opt\\pptcom_configuration.json");
-	MergeFileInto(root, globalPath + L"AnyThingDraw\\Memory\\memory.json");
-	{
-		wchar_t localAppData[MAX_PATH] = {};
-		if (userDataPath != globalPath && GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, MAX_PATH) != 0)
-		{
-			wstring p = wstring(localAppData) + L"\\AnyThingDraw\\";
-			MergeFileInto(root, p + L"opt\\deploy.json");
-			MergeFileInto(root, p + L"opt\\pptcom_configuration.json");
-			MergeFileInto(root, p + L"AnyThingDraw\\Memory\\memory.json");
-		}
-	}
-	if (root.empty()) return;
-
-	HANDLE h = NULL;
-	if (!OccupyFileForWrite(&h, userDataPath + L"settings.json")) return;
-	SetFilePointer(h, 0, NULL, FILE_BEGIN);
-	SetEndOfFile(h);
-	Json::StreamWriterBuilder wb;
-	string out = "\xEF\xBB\xBF" + Json::writeString(wb, root);
-	DWORD written = 0;
-	WriteFile(h, out.data(), static_cast<DWORD>(out.size()), &written, NULL);
-	UnOccupyFile(&h);
-}
 bool ReadSetting()
 {
-	MigrateLegacySetting();
 	HANDLE fileHandle = NULL;
 	if (!OccupyFileForRead(&fileHandle, userDataPath + L"settings.json"))
 	{
@@ -297,6 +244,13 @@ bool ReadSetting()
 				setlist.presetSetting.defaultBrush1Width = static_cast<float>(setlistVal["Preset"]["DefaultBrush1Width"].asDouble());
 			if (setlistVal["Preset"].isMember("DefaultHighlighter1Width") && setlistVal["Preset"]["DefaultHighlighter1Width"].isDouble())
 				setlist.presetSetting.defaultHighlighter1Width = static_cast<float>(setlistVal["Preset"]["DefaultHighlighter1Width"].asDouble());
+
+			if (setlistVal["Preset"].isMember("DailyRefreshEnable") && setlistVal["Preset"]["DailyRefreshEnable"].isBool())
+				setlist.presetSetting.dailyRefreshEnable = setlistVal["Preset"]["DailyRefreshEnable"].asBool();
+			if (setlistVal["Preset"].isMember("DailyRefreshBrushWidth") && setlistVal["Preset"]["DailyRefreshBrushWidth"].isDouble())
+				setlist.presetSetting.dailyRefreshBrushWidth = static_cast<float>(setlistVal["Preset"]["DailyRefreshBrushWidth"].asDouble());
+			if (setlistVal["Preset"].isMember("DailyRefreshLastDate") && setlistVal["Preset"]["DailyRefreshLastDate"].isString())
+				setlist.presetSetting.dailyRefreshLastDate = utf8ToUtf16(setlistVal["Preset"]["DailyRefreshLastDate"].asString());
 		}
 
 		if (setlistVal.isMember("UpdateSetting") && setlistVal["UpdateSetting"].isObject())
@@ -398,6 +352,39 @@ bool ReadSetting()
 				}
 			}
 		}
+
+		// 快捷键（每个动作一个对象，含 Slots 数组，每项 Vk/Ctrl/Shift/Alt/Win；缺省字段保持默认值）
+		if (setlistVal.isMember("Shortcut") && setlistVal["Shortcut"].isObject())
+		{
+			auto readShortcut = [](const char* name, auto& binding)
+			{
+				if (!setlistVal["Shortcut"].isMember(name)) return;
+
+				const Json::Value& actionVal = setlistVal["Shortcut"][name];
+				if (!actionVal.isObject() || !actionVal.isMember("Slots") || !actionVal["Slots"].isArray()) return;
+
+				const Json::Value& slots = actionVal["Slots"];
+				for (int i = 0; i < 3 && i < static_cast<int>(slots.size()); ++i)
+				{
+					const Json::Value& slot = slots[i];
+					if (!slot.isObject()) continue;
+
+					if (slot.isMember("Vk") && slot["Vk"].isInt()) binding.vk[i] = slot["Vk"].asInt();
+					if (slot.isMember("Ctrl") && slot["Ctrl"].isBool()) binding.ctrl[i] = slot["Ctrl"].asBool();
+					if (slot.isMember("Shift") && slot["Shift"].isBool()) binding.shift[i] = slot["Shift"].asBool();
+					if (slot.isMember("Alt") && slot["Alt"].isBool()) binding.alt[i] = slot["Alt"].asBool();
+					if (slot.isMember("Win") && slot["Win"].isBool()) binding.win[i] = slot["Win"].asBool();
+				}
+			};
+
+			readShortcut("Freeze", setlist.shortcut.freeze);
+			readShortcut("Penetrate", setlist.shortcut.penetrate);
+			readShortcut("Recall", setlist.shortcut.recall);
+			readShortcut("EndShow", setlist.shortcut.endShow);
+			readShortcut("PreviousPage", setlist.shortcut.previousPage);
+			readShortcut("NextPage", setlist.shortcut.nextPage);
+		}
+
 	}
 	else return false;
 
@@ -464,6 +451,10 @@ bool WriteSetting()
 			setlistVal["Preset"]["AutoDefaultWidth"] = Json::Value(setlist.presetSetting.autoDefaultWidth);
 			setlistVal["Preset"]["DefaultBrush1Width"] = Json::Value(static_cast<double>(setlist.presetSetting.defaultBrush1Width));
 			setlistVal["Preset"]["DefaultHighlighter1Width"] = Json::Value(static_cast<double>(setlist.presetSetting.defaultHighlighter1Width));
+
+			setlistVal["Preset"]["DailyRefreshEnable"] = Json::Value(setlist.presetSetting.dailyRefreshEnable);
+			setlistVal["Preset"]["DailyRefreshBrushWidth"] = Json::Value(static_cast<double>(setlist.presetSetting.dailyRefreshBrushWidth));
+			setlistVal["Preset"]["DailyRefreshLastDate"] = Json::Value(utf16ToUtf8(setlist.presetSetting.dailyRefreshLastDate));
 		}
 
 		{
@@ -529,6 +520,34 @@ bool WriteSetting()
 				}
 			}
 		}
+
+		// 快捷键（每个动作一个对象，含 Slots 数组，每项 Vk/Ctrl/Shift/Alt/Win）
+		{
+			auto writeShortcut = [](const char* name, const auto& binding)
+			{
+				Json::Value slots(Json::arrayValue);
+				for (int i = 0; i < 3; ++i)
+				{
+					Json::Value slot;
+					slot["Vk"] = Json::Value(binding.vk[i].load());
+					slot["Ctrl"] = Json::Value(binding.ctrl[i].load());
+					slot["Shift"] = Json::Value(binding.shift[i].load());
+					slot["Alt"] = Json::Value(binding.alt[i].load());
+					slot["Win"] = Json::Value(binding.win[i].load());
+					slots.append(slot);
+				}
+
+				setlistVal["Shortcut"][name]["Slots"] = slots;
+			};
+
+			writeShortcut("Freeze", setlist.shortcut.freeze);
+			writeShortcut("Penetrate", setlist.shortcut.penetrate);
+			writeShortcut("Recall", setlist.shortcut.recall);
+			writeShortcut("EndShow", setlist.shortcut.endShow);
+			writeShortcut("PreviousPage", setlist.shortcut.previousPage);
+			writeShortcut("NextPage", setlist.shortcut.nextPage);
+		}
+
 	}
 
 	HANDLE fileHandle = NULL;

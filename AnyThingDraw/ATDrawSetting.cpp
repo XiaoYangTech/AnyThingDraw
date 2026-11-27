@@ -811,6 +811,8 @@ void SettingMain()
 			bool AutoDefaultWidth = setlist.presetSetting.autoDefaultWidth;
 			float DefaultBrush1Width = setlist.presetSetting.defaultBrush1Width;
 			float DefaultHighlighter1Width = setlist.presetSetting.defaultHighlighter1Width;
+			bool DailyRefreshEnable = setlist.presetSetting.dailyRefreshEnable;
+			float DailyRefreshBrushWidth = setlist.presetSetting.dailyRefreshBrushWidth;
 		}PresetSetting;
 
 
@@ -1128,7 +1130,7 @@ void SettingMain()
 						}
 
 						PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.0f, 0.5f));
-						if (ImGui::Button(("   \ue787   演示"), { 150.0f * settingGlobalScale,36.0f * settingGlobalScale }))
+						if (ImGui::Button(("   \ue786   演示"), { 150.0f * settingGlobalScale,36.0f * settingGlobalScale }))
 						{
 							settingPlugInTab = settingPlugInTabEnum::tabPlug2;
 							settingTab = settingTabEnum::tabDemo;
@@ -1342,6 +1344,13 @@ void SettingMain()
 				}
 
 				// 主版块 765<-750(770 主页) * 608
+				// 离开快捷键页时取消按键捕获，避免残留全局吞键
+				if (settingTab != settingTabEnum::tab5 && shortcutCaptureAction.load() >= 0)
+				{
+					shortcutCaptureAction = -1;
+					shortcutCaptureVk = 0;
+				}
+
 				switch (settingTab)
 				{
 					// 主页
@@ -3666,7 +3675,7 @@ void SettingMain()
 							PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 							PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 4.0f);
 							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(251, 251, 251, 255));
-							ImGui::BeginChild("预设#11", { 750.0f * settingGlobalScale,140.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+							ImGui::BeginChild("预设#11", { 750.0f * settingGlobalScale,215.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
 							float cursosPosY = 0;
 							{
@@ -3750,6 +3759,73 @@ void SettingMain()
 									setlist.presetSetting.memoryColor = PresetSetting.MemoryColor;
 									WriteSetting();
 								}
+							}
+							// Separator
+							cursosPosY = ImGui::GetCursorPosY();
+							{
+								ImGui::SetCursorPosY(cursosPosY + 20.0f * settingGlobalScale);
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Separator, IM_COL32(229, 229, 229, 255));
+								ImGui::Separator();
+							}
+							cursosPosY = ImGui::GetCursorPosY();
+							{
+								ImGui::SetCursorPos({ 20.0f * settingGlobalScale, cursosPosY + 15.0f * settingGlobalScale });
+								ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 255));
+								ImGui::TextUnformatted("每日刷新画笔");
+							}
+							{
+								ImGui::SetCursorPos({ 20.0f * settingGlobalScale, ImGui::GetCursorPosY() });
+								ImFontMain->Scale = 0.5f, PushFontNum++, ImGui::PushFont(ImFontMain);
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(120, 120, 120, 255));
+								ImGui::TextUnformatted("每天 0 点自动把画笔恢复为红色，粗细恢复为下方设定值，防止画笔被随意修改。");
+							}
+							{
+								ImGui::SetCursorPos({ 690.0f * settingGlobalScale, cursosPosY + 15.0f * settingGlobalScale });
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(0, 0, 0, 6));
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, IM_COL32(0, 0, 0, 15));
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(0, 95, 184, 255));
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(0, 95, 184, 230));
+								if (!PresetSetting.DailyRefreshEnable)
+								{
+									PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 155));
+									PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_BorderShadow, IM_COL32(0, 0, 0, 155));
+								}
+								else
+								{
+									PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 255, 255, 255));
+									PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_BorderShadow, IM_COL32(0, 95, 184, 255));
+								}
+								ImGui::Toggle("##每日刷新画笔", &PresetSetting.DailyRefreshEnable, config);
+								if (setlist.presetSetting.dailyRefreshEnable != PresetSetting.DailyRefreshEnable)
+								{
+									setlist.presetSetting.dailyRefreshEnable = PresetSetting.DailyRefreshEnable;
+									WriteSetting();
+								}
+							}
+							{
+								ImGui::SetCursorPos({ 20.0f * settingGlobalScale, ImGui::GetCursorPosY() + 10.0f * settingGlobalScale });
+								ImFontMain->Scale = 0.5f, PushFontNum++, ImGui::PushFont(ImFontMain);
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 200));
+								ImGui::PushItemWidth(220.0f * settingGlobalScale);
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(0, 0, 0, 6));
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, IM_COL32(0, 0, 0, 15));
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_SliderGrab, IM_COL32(0, 95, 184, 255));
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, IM_COL32(0, 95, 184, 230));
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(0, 0, 0, 15));
+								PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 6.0f * settingGlobalScale));
+								ImGui::SliderFloat("##每日刷新画笔粗细", &PresetSetting.DailyRefreshBrushWidth, 1.0f, 30.0f, "");
+								PresetSetting.DailyRefreshBrushWidth = round(PresetSetting.DailyRefreshBrushWidth);
+								ImGui::PopItemWidth();
+								if (setlist.presetSetting.dailyRefreshBrushWidth != PresetSetting.DailyRefreshBrushWidth)
+								{
+									setlist.presetSetting.dailyRefreshBrushWidth = PresetSetting.DailyRefreshBrushWidth;
+									WriteSetting();
+								}
+								int dailyRefreshWidth = static_cast<int>(PresetSetting.DailyRefreshBrushWidth);
+								string temp = vformat("{} px", make_format_args(dailyRefreshWidth)).c_str();
+								ImGui::SameLine();
+								ImGui::TextUnformatted(temp.c_str());
 							}
 
 							{
@@ -6946,46 +7022,120 @@ void SettingMain()
 						ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
 						{
 							ImGui::SetCursorPosY(30.0f);
-							wstring text = L"全局快捷键：\nCtrl + Win + Alt 切换选择 / 绘制模式\n\n绘制模式下：\nCtrl + Q 定格\nCtrl + E 穿透\nCtrl + Z 撤销";
-
-							int left_x = 20 * settingGlobalScale, right_x = 750 * settingGlobalScale;
-
-							std::vector<std::string> lines;
-							std::wstring line, temp;
-							std::wstringstream ss(text);
-
-							while (getline(ss, temp, L'\n'))
+							
+							// 键名格式化
+							auto shortcutKeyName = [](int vk) -> wstring
 							{
-								bool flag = false;
-								line = L"";
-
-								for (wchar_t ch : temp)
+								if (vk == 0) return L"未绑定";
+								switch (vk)
 								{
-									flag = false;
-
-									float text_width = ImGui::CalcTextSize(utf16ToUtf8(line + ch).c_str()).x;
-									if (text_width > (right_x - left_x))
-									{
-										lines.emplace_back(utf16ToUtf8(line));
-										line = L"", flag = true;
-									}
-
-									line += ch;
+								case VK_ESCAPE: return L"Esc";
+								case VK_SPACE: return L"Space";
+								case VK_PRIOR: return L"PgUp";
+								case VK_NEXT: return L"PgDn";
+								case VK_LEFT: return L"←";
+								case VK_RIGHT: return L"→";
+								case VK_UP: return L"↑";
+								case VK_DOWN: return L"↓";
+								case VK_BACK: return L"Backspace";
+								case VK_RETURN: return L"Enter";
+								case VK_TAB: return L"Tab";
+								case VK_HOME: return L"Home";
+								case VK_END: return L"End";
+								case VK_INSERT: return L"Insert";
+								case VK_DELETE: return L"Delete";
+								default: break;
 								}
-
-								if (!flag) lines.emplace_back(utf16ToUtf8(line));
-							}
-							for (const auto& temp : lines)
+								if (vk >= VK_F1 && vk <= VK_F12) return L"F" + to_wstring(vk - VK_F1 + 1);
+								if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return wstring(1, static_cast<wchar_t>(vk));
+								return L"VK" + to_wstring(vk);
+							};
+							auto shortcutText = [&](int action) -> wstring
 							{
-								//float text_width = ImGui::CalcTextSize(temp.c_str()).x;
-								//float text_indentation = ((right_x - left_x) - text_width) * 0.5f;
-								//if (text_indentation < 0)  text_indentation = 0;
-								//ImGui::SetCursorPosX(left_x + text_indentation);
-								ImGui::SetCursorPosX(left_x);
-								ImGui::TextUnformatted(temp.c_str());
+								int vk = 0; bool ctrl = false, shift = false, alt = false, win = false;
+								switch (action)
+								{
+								case 0: vk = setlist.shortcut.freeze.vk[0]; ctrl = setlist.shortcut.freeze.ctrl[0]; shift = setlist.shortcut.freeze.shift[0]; alt = setlist.shortcut.freeze.alt[0]; win = setlist.shortcut.freeze.win[0]; break;
+								case 1: vk = setlist.shortcut.penetrate.vk[0]; ctrl = setlist.shortcut.penetrate.ctrl[0]; shift = setlist.shortcut.penetrate.shift[0]; alt = setlist.shortcut.penetrate.alt[0]; win = setlist.shortcut.penetrate.win[0]; break;
+								case 2: vk = setlist.shortcut.recall.vk[0]; ctrl = setlist.shortcut.recall.ctrl[0]; shift = setlist.shortcut.recall.shift[0]; alt = setlist.shortcut.recall.alt[0]; win = setlist.shortcut.recall.win[0]; break;
+								case 3: vk = setlist.shortcut.endShow.vk[0]; ctrl = setlist.shortcut.endShow.ctrl[0]; shift = setlist.shortcut.endShow.shift[0]; alt = setlist.shortcut.endShow.alt[0]; win = setlist.shortcut.endShow.win[0]; break;
+								case 4: vk = setlist.shortcut.previousPage.vk[0]; ctrl = setlist.shortcut.previousPage.ctrl[0]; shift = setlist.shortcut.previousPage.shift[0]; alt = setlist.shortcut.previousPage.alt[0]; win = setlist.shortcut.previousPage.win[0]; break;
+								case 5: vk = setlist.shortcut.nextPage.vk[0]; ctrl = setlist.shortcut.nextPage.ctrl[0]; shift = setlist.shortcut.nextPage.shift[0]; alt = setlist.shortcut.nextPage.alt[0]; win = setlist.shortcut.nextPage.win[0]; break;
+								default: break;
+								}
+								wstring text;
+								if (ctrl) text += L"Ctrl + ";
+								if (shift) text += L"Shift + ";
+								if (alt) text += L"Alt + ";
+								if (win) text += L"Win + ";
+								text += shortcutKeyName(vk);
+								return text;
+							};
+							
+							// 捕获按键结果（由全局键盘钩子写入）
+							static chrono::steady_clock::time_point shortcutCaptureStart;
+							if (shortcutCaptureAction >= 0)
+							{
+								if (shortcutCaptureVk == 0xFFFFFFFF)
+								{
+									shortcutCaptureAction = -1;
+									shortcutCaptureVk = 0;
+								}
+								else if (shortcutCaptureVk != 0)
+								{
+									int captureAction = shortcutCaptureAction.load();
+									unsigned captureVk = shortcutCaptureVk.load();
+									unsigned captureMods = shortcutCaptureMods.load();
+									auto assignShortcut = [&](auto& binding)
+									{
+										binding.vk[0] = static_cast<int>(captureVk);
+										binding.ctrl[0] = (captureMods & 1) != 0;
+										binding.shift[0] = (captureMods & 2) != 0;
+										binding.alt[0] = (captureMods & 4) != 0;
+										binding.win[0] = (captureMods & 8) != 0;
+									};
+									switch (captureAction)
+									{
+									case 0: assignShortcut(setlist.shortcut.freeze); break;
+									case 1: assignShortcut(setlist.shortcut.penetrate); break;
+									case 2: assignShortcut(setlist.shortcut.recall); break;
+									case 3: assignShortcut(setlist.shortcut.endShow); break;
+									case 4: assignShortcut(setlist.shortcut.previousPage); break;
+									case 5: assignShortcut(setlist.shortcut.nextPage); break;
+									default: break;
+									}
+									WriteSetting();
+									shortcutCaptureAction = -1;
+									shortcutCaptureVk = 0;
+								}
+								else if (chrono::duration_cast<chrono::seconds>(chrono::steady_clock::now() - shortcutCaptureStart).count() > 10)
+								{
+									shortcutCaptureAction = -1;
+								}
 							}
-
-							if (PushStyleColorNum >= 0) ImGui::PopStyleColor(PushStyleColorNum), PushStyleColorNum = 0;
+							
+							static const wchar_t* shortcutNames[6] = { L"定格（冻屏）", L"穿透", L"撤销", L"结束放映", L"上一页", L"下一页" };
+							static const wchar_t* shortcutHints[6] = { L"默认 Ctrl + Q", L"默认 Ctrl + E", L"默认 Ctrl + Z", L"默认 Esc", L"默认 PgUp / ← / ↑", L"默认 PgDn / Space / →" };
+							for (int shortcutIndex = 0; shortcutIndex < 6; shortcutIndex++)
+							{
+								float shortcutRowY = 40.0f + shortcutIndex * 66.0f;
+								ImGui::SetCursorPos({ 20.0f * settingGlobalScale, shortcutRowY * settingGlobalScale });
+								ImGui::TextUnformatted(utf16ToUtf8(shortcutNames[shortcutIndex]).c_str());
+								ImGui::SetCursorPos({ 240.0f * settingGlobalScale, shortcutRowY * settingGlobalScale });
+								ImGui::TextUnformatted(utf16ToUtf8(shortcutHints[shortcutIndex]).c_str());
+								ImGui::SetCursorPos({ 520.0f * settingGlobalScale, (shortcutRowY - 8.0f) * settingGlobalScale });
+								wstring shortcutButtonText = (shortcutCaptureAction == shortcutIndex) ? L"请按键…（Esc 取消）" : shortcutText(shortcutIndex);
+								string shortcutButtonLabel = utf16ToUtf8(shortcutButtonText) + "##shortcut" + to_string(shortcutIndex);
+								if (ImGui::Button(shortcutButtonLabel.c_str(), { 200.0f * settingGlobalScale, 34.0f * settingGlobalScale }))
+								{
+									shortcutCaptureVk = 0;
+									shortcutCaptureMods = 0;
+									shortcutCaptureAction = shortcutIndex;
+									shortcutCaptureStart = chrono::steady_clock::now();
+								}
+							}
+							ImGui::SetCursorPos({ 20.0f * settingGlobalScale, 470.0f * settingGlobalScale });
+							ImGui::TextUnformatted("Ctrl + Win + Alt 切换选择 / 绘制模式为固定组合，暂不支持修改。");
 						}
 
 						{
@@ -7809,7 +7959,12 @@ void SettingMain()
 			HRESULT result = g_pd3dDevice->Present(nullptr, nullptr, nullptr, nullptr);
 			if (result == D3DERR_DEVICELOST) g_DeviceLost = true;
 
-			if (!test.select) break;
+			if (!test.select)
+			{
+				shortcutCaptureAction = -1;
+				shortcutCaptureVk = 0;
+				break;
+			}
 			if (!showWindow)
 			{
 				::ShowWindow(setting_window, SW_SHOWNOACTIVATE);

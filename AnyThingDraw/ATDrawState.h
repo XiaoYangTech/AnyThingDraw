@@ -96,6 +96,11 @@ extern StateModeClass stateMode;
 
 bool SetPenWidth(float targetWidth, bool setMemory = true);
 bool SetPenColor(COLORREF targetColor, bool setMemory = true);
+
+// 每日刷新：每天 0 点把画笔恢复为红色 + 用户设定粗细，防止画笔被随意修改
+void ApplyDailyRefreshDefaults();
+void CheckDailyRefresh();
+void DailyRefreshTick();
 bool ChangeStateModeToSelection();
 
 // 橡皮清空回批注的过渡期间：UI 继续按橡皮显示，避免短暂闪现“选择”状态

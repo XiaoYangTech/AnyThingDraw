@@ -7,6 +7,7 @@
 #include "ATDrawWindow.h"
 
 #include "ATDrawConfiguration.h"
+#include "ATDrawTime.h"
 
 StateModeClass stateMode;
 
@@ -394,4 +395,52 @@ bool GetStateMode_Discard(StateModeStruct_Discard* stateModeInfo)
 	else return false;
 
 	return true;
+}
+
+// 每日刷新：把画笔恢复为红色、粗细恢复为用户设定值
+void ApplyDailyRefreshDefaults()
+{
+	stateMode.Pen.Brush1.color = RGBA(255, 0, 0, 255);
+
+	float targetWidth = round(setlist.presetSetting.dailyRefreshBrushWidth);
+	if (targetWidth < 1.0f) targetWidth = 1.0f;
+	stateMode.Pen.Brush1.width = targetWidth;
+
+	// 红色在白底上对比度足够
+	BackgroundColorMode = 0;
+
+	// 开启记忆时同步写入配置，否则仅在本次运行内生效
+	if (setlist.presetSetting.memoryWidth || setlist.presetSetting.memoryColor) SetMemory();
+}
+
+// 检查是否需要执行每日刷新（启动时与跨天时调用）
+void CheckDailyRefresh()
+{
+	if (!setlist.presetSetting.dailyRefreshEnable) return;
+
+	wstring today = CurrentDate();
+	if (setlist.presetSetting.dailyRefreshLastDate == today) return;
+
+	ApplyDailyRefreshDefaults();
+	setlist.presetSetting.dailyRefreshLastDate = today;
+	WriteSetting();
+
+	ATDrawLogger->info("[每日刷新] 已将画笔颜色恢复为红色，粗细恢复为用户设定值");
+}
+
+// 跨天检测线程：每天 0 点后自动执行一次刷新
+void DailyRefreshTick()
+{
+	wstring lastDay = CurrentDate();
+	while (!offSignal)
+	{
+		for (int i = 0; i < 20 && !offSignal; i++) this_thread::sleep_for(chrono::seconds(1));
+
+		wstring today = CurrentDate();
+		if (today != lastDay)
+		{
+			lastDay = today;
+			CheckDailyRefresh();
+		}
+	}
 }

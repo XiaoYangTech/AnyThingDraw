@@ -4425,7 +4425,6 @@ void PPTLinkageMain()
 {
 	AnyThingDraw::Thread::StatusGuard guard("PPTLinkageMain");
 
-	// 读取 ppt 配置（统一 settings.json；旧版 opt 文件仅为兼容迁移）
 	{
 		PptComReadSetting();
 
@@ -4585,7 +4584,6 @@ void StartDesktopDrawpadBlocker()
 	{
 		// 配置 json
 		{
-			// if (_waccess((pluginPath + L"\\DesktopDrawpadBlocker\\interaction_configuration.json").c_str(), 0) == 0) DdbReadInteraction();
 
 			ddbInteractionSetList.hostPath = GetCurrentExePath();
 

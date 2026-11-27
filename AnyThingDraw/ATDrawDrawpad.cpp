@@ -41,11 +41,151 @@ bool canvasClearRequest = false;	// 画布清空请求（橡皮清空链路专�
 
 HHOOK DrawpadHookCall;
 bool IsHotkeyDown;
+
+// ==== 可自定义快捷键 ====
+// 动作索引（0..5）：0 定格 1 穿透 2 撤销 3 结束放映 4 上一页 5 下一页
+enum ShortcutActionIndex
+{
+	ShortcutActionFreeze = 0,
+	ShortcutActionPenetrate = 1,
+	ShortcutActionRecall = 2,
+	ShortcutActionEndShow = 3,
+	ShortcutActionPreviousPage = 4,
+	ShortcutActionNextPage = 5,
+};
+
+// 快捷键捕获：设置界面把 shortcutCaptureAction 置为动作索引后，钩子开始接管按键；
+// 捕获到主键或按 ESC 取消后写回 vk/mods，由设置界面读取结果后把 action 复位为 -1
+ATDrawAtomic<int> shortcutCaptureAction = -1;
+ATDrawAtomic<unsigned> shortcutCaptureVk = 0;      // 0xFFFFFFFF 表示取消
+ATDrawAtomic<unsigned> shortcutCaptureMods = 0;    // bit0 ctrl bit1 shift bit2 alt bit3 win
+
+// 修饰键状态统一走钩子维护的按键表（不依赖 ExMessage.prevdown）
+static bool ShortcutCtrlDown()
+{
+	return ATDrawInputs::IsKeyBoardDown(VK_CONTROL) || ATDrawInputs::IsKeyBoardDown(VK_LCONTROL) || ATDrawInputs::IsKeyBoardDown(VK_RCONTROL);
+}
+static bool ShortcutShiftDown()
+{
+	return ATDrawInputs::IsKeyBoardDown(VK_SHIFT) || ATDrawInputs::IsKeyBoardDown(VK_LSHIFT) || ATDrawInputs::IsKeyBoardDown(VK_RSHIFT);
+}
+static bool ShortcutAltDown()
+{
+	return ATDrawInputs::IsKeyBoardDown(VK_MENU) || ATDrawInputs::IsKeyBoardDown(VK_LMENU) || ATDrawInputs::IsKeyBoardDown(VK_RMENU);
+}
+static bool ShortcutWinDown()
+{
+	return ATDrawInputs::IsKeyBoardDown(VK_LWIN) || ATDrawInputs::IsKeyBoardDown(VK_RWIN);
+}
+
+using ShortcutBinding = decltype(setlist.shortcut.freeze);
+
+static ShortcutBinding* ShortcutBindingOf(int action)
+{
+	switch (action)
+	{
+	case ShortcutActionFreeze: return &setlist.shortcut.freeze;
+	case ShortcutActionPenetrate: return &setlist.shortcut.penetrate;
+	case ShortcutActionRecall: return &setlist.shortcut.recall;
+	case ShortcutActionEndShow: return &setlist.shortcut.endShow;
+	case ShortcutActionPreviousPage: return &setlist.shortcut.previousPage;
+	case ShortcutActionNextPage: return &setlist.shortcut.nextPage;
+	default: return nullptr;
+	}
+}
+
+// 命中指定动作的第 slot 个键槽（修饰键必须与当前状态完全一致）
+static bool ShortcutSlotMatch(int action, int slot, UINT vk)
+{
+	if (slot < 0 || slot >= 3 || vk == 0) return false;
+
+	ShortcutBinding* binding = ShortcutBindingOf(action);
+	if (binding == nullptr) return false;
+
+	const int boundVk = binding->vk[slot].load();
+	if (boundVk == 0 || static_cast<UINT>(boundVk) != vk) return false;
+
+	return binding->ctrl[slot].load() == ShortcutCtrlDown()
+		&& binding->shift[slot].load() == ShortcutShiftDown()
+		&& binding->alt[slot].load() == ShortcutAltDown()
+		&& binding->win[slot].load() == ShortcutWinDown();
+}
+
+// 命中该动作任意一个键槽
+static bool ShortcutAnyMatch(int action, UINT vk)
+{
+	return ShortcutSlotMatch(action, 0, vk)
+		|| ShortcutSlotMatch(action, 1, vk)
+		|| ShortcutSlotMatch(action, 2, vk);
+}
+
 LRESULT CALLBACK DrawpadHookCallback(int nCode, WPARAM wParam, LPARAM lParam)
 {
 	if (nCode >= 0 && (wParam == WM_KEYDOWN || wParam == WM_KEYUP || wParam == WM_SYSKEYDOWN || wParam == WM_SYSKEYUP))
 	{
 		KBDLLHOOKSTRUCT* pKeyInfo = (KBDLLHOOKSTRUCT*)lParam;
+
+		// 快捷键捕获模式：只在尚未取得结果（vk==0）时接管按键；
+		// 取得结果后立即恢复正常按键处理，设置界面下一帧读取结果并复位 action/vk，
+		// 这样设置界面异常关闭时也不会让全局键盘一直被吞
+		static chrono::steady_clock::time_point shortcutCaptureStartHook;
+		static bool shortcutCaptureHookActive = false;
+		if (shortcutCaptureAction.load() >= 0 && shortcutCaptureVk.load() == 0)
+		{
+			if (!shortcutCaptureHookActive)
+			{
+				shortcutCaptureHookActive = true;
+				shortcutCaptureStartHook = chrono::steady_clock::now();
+			}
+			else if (chrono::duration_cast<chrono::seconds>(chrono::steady_clock::now() - shortcutCaptureStartHook).count() > 15)
+			{
+				// 超时仍未捕获到按键：自动退出捕获模式
+				shortcutCaptureAction = -1;
+				shortcutCaptureHookActive = false;
+			}
+		}
+		else if (shortcutCaptureAction.load() < 0) shortcutCaptureHookActive = false;
+
+		if (shortcutCaptureAction.load() >= 0 && shortcutCaptureVk.load() == 0)
+		{
+			const bool isKeyDown = (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN);
+			const BYTE captureVk = (BYTE)pKeyInfo->vkCode;
+
+			// 同步按键状态表，保证捕获时读到的修饰键状态准确
+			ATDrawInputs::SetKeyBoardDown(captureVk, isKeyDown);
+
+			if (isKeyDown)
+			{
+				// 单独按下修饰键：忽略并继续等待主键
+				if (captureVk == VK_CONTROL || captureVk == VK_LCONTROL || captureVk == VK_RCONTROL ||
+					captureVk == VK_SHIFT || captureVk == VK_LSHIFT || captureVk == VK_RSHIFT ||
+					captureVk == VK_MENU || captureVk == VK_LMENU || captureVk == VK_RMENU ||
+					captureVk == VK_LWIN || captureVk == VK_RWIN)
+				{
+					return 1;
+				}
+
+				// ESC 取消捕获
+				if (captureVk == VK_ESCAPE)
+				{
+					shortcutCaptureVk = 0xFFFFFFFFu;
+					shortcutCaptureHookActive = false;
+					return 1;
+				}
+
+				unsigned mods = 0;
+				if (ShortcutCtrlDown()) mods |= 0x1;
+				if (ShortcutShiftDown()) mods |= 0x2;
+				if (ShortcutAltDown()) mods |= 0x4;
+				if (ShortcutWinDown()) mods |= 0x8;
+
+				shortcutCaptureVk = static_cast<unsigned>(captureVk);
+				shortcutCaptureMods = mods;
+				shortcutCaptureHookActive = false;
+			}
+
+			return 1;
+		}
 
 		if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) ATDrawInputs::SetKeyBoardDown((BYTE)pKeyInfo->vkCode, true);
 		else if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) ATDrawInputs::SetKeyBoardDown((BYTE)pKeyInfo->vkCode, false);
@@ -65,44 +205,24 @@ LRESULT CALLBACK DrawpadHookCallback(int nCode, WPARAM wParam, LPARAM lParam)
 		// PPT模式：按键反馈
 		if (PptInfoState.TotalPage != -1 && !checkEndShowIsChecking)
 		{
-			// 检查按下的键
-			switch (pKeyInfo->vkCode)
+			// 检查按下的键（使用可自定义的上一页/下一页快捷键）
+			if (ATDrawInputs::IsKeyBoardDown((BYTE)pKeyInfo->vkCode))
 			{
-			case VK_SPACE:  // 空格键
-			case VK_NEXT:   // PgDn
-			case VK_RIGHT:  // 右箭头
-			case VK_DOWN:   // 下箭头
-			case VK_RETURN: // Enter
-			{
-				if (ATDrawInputs::IsKeyBoardDown((BYTE)pKeyInfo->vkCode))
+				if (ShortcutAnyMatch(ShortcutActionNextPage, pKeyInfo->vkCode))
 				{
 					pptUiRoundRectWidget[PptUiRoundRectWidgetID::BottomSide_LeftPageWidget_NextPage].FillColor.v = RGBA(200, 200, 200, 255);
 					pptUiRoundRectWidget[PptUiRoundRectWidgetID::BottomSide_RightPageWidget_NextPage].FillColor.v = RGBA(200, 200, 200, 255);
 					pptUiRoundRectWidget[PptUiRoundRectWidgetID::MiddleSide_LeftPageWidget_NextPage].FillColor.v = RGBA(200, 200, 200, 255);
 					pptUiRoundRectWidget[PptUiRoundRectWidgetID::MiddleSide_RightPageWidget_NextPage].FillColor.v = RGBA(200, 200, 200, 255);
 				}
-				break;
-			}
-
-			case VK_PRIOR:  // PgUp
-			case VK_LEFT:   // 左箭头
-			case VK_UP:     // 上箭头
-			case VK_BACK:   // Backsapce
-			{
-				if (ATDrawInputs::IsKeyBoardDown((BYTE)pKeyInfo->vkCode))
+				else if (ShortcutAnyMatch(ShortcutActionPreviousPage, pKeyInfo->vkCode))
 				{
 					pptUiRoundRectWidget[PptUiRoundRectWidgetID::BottomSide_LeftPageWidget_PreviousPage].FillColor.v = RGBA(200, 200, 200, 255);
 					pptUiRoundRectWidget[PptUiRoundRectWidgetID::BottomSide_RightPageWidget_PreviousPage].FillColor.v = RGBA(200, 200, 200, 255);
 					pptUiRoundRectWidget[PptUiRoundRectWidgetID::MiddleSide_LeftPageWidget_PreviousPage].FillColor.v = RGBA(200, 200, 200, 255);
 					pptUiRoundRectWidget[PptUiRoundRectWidgetID::MiddleSide_RightPageWidget_PreviousPage].FillColor.v = RGBA(200, 200, 200, 255);
 				}
-				break;
-			}
-
-			case VK_ESCAPE: // ESC
-			{
-				break;
-			}
+				// 结束放映键无需按键高亮
 			}
 		}
 		// 传递拦截（主要是快捷键）
@@ -113,89 +233,29 @@ LRESULT CALLBACK DrawpadHookCallback(int nCode, WPARAM wParam, LPARAM lParam)
 			msgKey.vkcode = (BYTE)pKeyInfo->vkCode;
 
 			// 借用结构：是否按下 ctrl
-			msgKey.prevdown = (ATDrawInputs::IsKeyBoardDown(VK_CONTROL) || ATDrawInputs::IsKeyBoardDown(VK_LCONTROL) || ATDrawInputs::IsKeyBoardDown(VK_RCONTROL));
+			msgKey.prevdown = ShortcutCtrlDown();
 
 			int index = hiex::GetWindowIndex(drawpad_window, false);
 			unique_lock lg_vecWindows_vecMessage_sm(hiex::g_vecWindows_vecMessage_sm[index]);
 			hiex::g_vecWindows[index].vecMessage.push_back(msgKey);
 			lg_vecWindows_vecMessage_sm.unlock();
 
+			// PPT 模式下，仅拦截可自定义的翻页/结束放映快捷键并转译，支持长按翻页
+			// 注意：不再整段吞掉 A-Z / 0-9（保留说明），其余按键交给系统处理
+			if (PptInfoState.TotalPage != -1 && !checkEndShowIsChecking &&
+				(ShortcutAnyMatch(ShortcutActionPreviousPage, pKeyInfo->vkCode) ||
+				ShortcutAnyMatch(ShortcutActionNextPage, pKeyInfo->vkCode) ||
+				ShortcutAnyMatch(ShortcutActionEndShow, pKeyInfo->vkCode)))
 			{
-				switch (pKeyInfo->vkCode)
-				{
-				case 0x30:
-				case 0x31:
-				case 0x32:
-				case 0x33:
-				case 0x34:
-				case 0x35:
-				case 0x36:
-				case 0x37:
-				case 0x38:
-				case 0x39:
-				case 0x41:
-				case 0x42:
-				case 0x43:
-				case 0x44:
-				case 0x45:
-				case 0x46:
-				case 0x47:
-				case 0x48:
-				case 0x49:
-				case 0x4A:
-				case 0x4B:
-				case 0x4C:
-				case 0x4D:
-				case 0x4E:
-				case 0x4F:
-				case 0x50:
-				case 0x51:
-				case 0x52:
-				case 0x53:
-				case 0x54:
-				case 0x55:
-				case 0x56:
-				case 0x57:
-				case 0x58:
-				case 0x59:
-				case 0x5A:
-				case VK_NUMPAD0:
-				case VK_NUMPAD1:
-				case VK_NUMPAD2:
-				case VK_NUMPAD3:
-				case VK_NUMPAD4:
-				case VK_NUMPAD5:
-				case VK_NUMPAD6:
-				case VK_NUMPAD7:
-				case VK_NUMPAD8:
-				case VK_NUMPAD9:
-				{
-					// 为后续单个字母做快捷键做用户体验准备
-					return 1;
-				}
+				return 1;
+			}
 
-				case VK_NEXT:   // PgDn
-				case VK_PRIOR:  // PgUp
-				case VK_SPACE:  // 空格键
-				case VK_LEFT:   // 左箭头
-				case VK_RIGHT:  // 右箭头
-				case VK_UP:     // 上箭头
-				case VK_DOWN:   // 下箭头
-				case VK_BACK:   // Backsapce
-				case VK_RETURN: // Enter
-				case VK_ESCAPE:	// 退出
-				{
-					// PPT 模式下，拦截按键并进行转译：支持长安翻页
-					if (PptInfoState.TotalPage != -1 && !checkEndShowIsChecking)
-					{
-						return 1;
-					}
-					else break;
-				}
-
-				default:
-					break;
-				}
+			// 命中自定义的定格/穿透/撤销键时同样吞掉，避免同时传给底层软件（如 PPT）
+			if (ShortcutAnyMatch(ShortcutActionFreeze, pKeyInfo->vkCode) ||
+				ShortcutAnyMatch(ShortcutActionPenetrate, pKeyInfo->vkCode) ||
+				ShortcutAnyMatch(ShortcutActionRecall, pKeyInfo->vkCode))
+			{
+				return 1;
 			}
 		}
 
@@ -217,12 +277,12 @@ LRESULT CALLBACK DrawpadHookCallback(int nCode, WPARAM wParam, LPARAM lParam)
 		}
 		*/
 		// 穿透所需的额外情况（穿透模式下禁用 Ctrl + E，用于关闭穿透）
-		else if (penetrate.select && (ATDrawInputs::IsKeyBoardDown(VK_CONTROL) || ATDrawInputs::IsKeyBoardDown(VK_LCONTROL) || ATDrawInputs::IsKeyBoardDown(VK_RCONTROL)) && (BYTE)pKeyInfo->vkCode == (BYTE)0x45)
+		else if (penetrate.select && ShortcutAnyMatch(ShortcutActionPenetrate, pKeyInfo->vkCode))
 		{
 			ExMessage msgKey = {};
 			msgKey.message = wParam;
-			msgKey.vkcode = (BYTE)0x45;
-			msgKey.prevdown = true; // 借用结构：按下 ctrl
+			msgKey.vkcode = (BYTE)pKeyInfo->vkCode;
+			msgKey.prevdown = ShortcutCtrlDown(); // 借用结构：按下 ctrl
 
 			int index = hiex::GetWindowIndex(drawpad_window, false);
 			unique_lock lg_vecWindows_vecMessage_sm(hiex::g_vecWindows_vecMessage_sm[index]);
@@ -259,13 +319,16 @@ void KeyboardInteraction()
 	{
 		hiex::getmessage_win32(&m, EM_KEY, drawpad_window);
 
+		// 键盘按下：WM_KEYDOWN / WM_SYSKEYDOWN（Alt 组合键）
+		const bool isKeyDownMessage = (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN);
+
 		if (PptInfoState.TotalPage != -1)
 		{
-			if (m.message == WM_KEYDOWN && (m.vkcode == VK_DOWN || m.vkcode == VK_RIGHT || m.vkcode == VK_NEXT || m.vkcode == VK_SPACE || m.vkcode == VK_UP || m.vkcode == VK_LEFT || m.vkcode == VK_PRIOR || m.vkcode == VK_BACK || m.vkcode == VK_RETURN))
+			if (isKeyDownMessage && (ShortcutAnyMatch(ShortcutActionPreviousPage, m.vkcode) || ShortcutAnyMatch(ShortcutActionNextPage, m.vkcode)))
 			{
 				auto vkcode = m.vkcode;
 
-				if (vkcode == VK_UP || vkcode == VK_LEFT || vkcode == VK_PRIOR || vkcode == VK_BACK)
+				if (ShortcutAnyMatch(ShortcutActionPreviousPage, vkcode))
 				{
 					// 上一页
 					FocusPptShow();
@@ -331,7 +394,7 @@ void KeyboardInteraction()
 					}
 				}
 			}
-			else if (m.message == WM_KEYDOWN && m.vkcode == VK_ESCAPE)
+			else if (isKeyDownMessage && ShortcutAnyMatch(ShortcutActionEndShow, m.vkcode))
 			{
 				auto vkcode = m.vkcode;
 
@@ -350,11 +413,11 @@ void KeyboardInteraction()
 		}
 
 		// 定格 Ctrl + Q
-		if (m.vkcode == (BYTE)0x51 && m.prevdown && m.message == WM_KEYDOWN)
+		if (isKeyDownMessage && ShortcutAnyMatch(ShortcutActionFreeze, m.vkcode))
 		{
 			while (1)
 			{
-				if (!ATDrawInputs::IsKeyBoardDown((BYTE)0x51))
+				if (!ATDrawInputs::IsKeyBoardDown((BYTE)m.vkcode))
 				{
 					if (FreezeFrame.mode != 1)
 					{
@@ -376,11 +439,11 @@ void KeyboardInteraction()
 			}
 		}
 		// 穿透 Ctrl + E
-		if (m.vkcode == (BYTE)0x45 && m.prevdown && m.message == WM_KEYDOWN)
+		if (isKeyDownMessage && ShortcutAnyMatch(ShortcutActionPenetrate, m.vkcode))
 		{
 			while (1)
 			{
-				if (!ATDrawInputs::IsKeyBoardDown((BYTE)0x45))
+				if (!ATDrawInputs::IsKeyBoardDown((BYTE)m.vkcode))
 				{
 					if (stateMode.StateModeSelect != StateModeSelectEnum::ATDrawSelection)
 					{
@@ -404,11 +467,11 @@ void KeyboardInteraction()
 		}
 
 		// 撤回 Ctrl + Z
-		if (m.vkcode == (BYTE)0x5A && m.prevdown && m.message == WM_KEYDOWN)
+		if (isKeyDownMessage && ShortcutAnyMatch(ShortcutActionRecall, m.vkcode))
 		{
 			while (1)
 			{
-				if (!ATDrawInputs::IsKeyBoardDown((BYTE)0x5A))
+				if (!ATDrawInputs::IsKeyBoardDown((BYTE)m.vkcode))
 				{
 					if (stateMode.StateModeSelect != StateModeSelectEnum::ATDrawSelection && (!RecallImage.empty() || (!FirstDraw && RecallImagePeak == 0))) ATDrawRecall();
 
@@ -2115,6 +2178,7 @@ int drawpad_main()
 			stateMode.Pen.Highlighter1.width = round(setlist.presetSetting.defaultHighlighter1Width);
 		}
 		GetMemory();
+		CheckDailyRefresh();
 
 		// TODO: 后续独立进形状类
 		stateMode.Shape.StraightLine1.width = stateMode.Pen.Brush1.width;
