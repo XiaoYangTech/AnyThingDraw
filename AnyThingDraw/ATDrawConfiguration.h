@@ -72,6 +72,7 @@ struct SetListStruct
 		int preparationQuantity;
 		ATDrawAtomic<int> drawpadFps;
 		ATDrawAtomic<bool> superDraw;
+		ATDrawAtomic<bool> superDrawAutoConfigured;	// 是否已按硬件自动设置过"极限性能绘图"
 	}performanceSetting;
 #pragma endregion
 

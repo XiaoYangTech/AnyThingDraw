@@ -60,6 +60,7 @@ enum ShortcutActionIndex
 ATDrawAtomic<int> shortcutCaptureAction = -1;
 ATDrawAtomic<unsigned> shortcutCaptureVk = 0;      // 0xFFFFFFFF 表示取消
 ATDrawAtomic<unsigned> shortcutCaptureMods = 0;    // bit0 ctrl bit1 shift bit2 alt bit3 win
+ATDrawAtomic<unsigned> shortcutCaptureSession = 0;
 
 // 修饰键状态统一走钩子维护的按键表（不依赖 ExMessage.prevdown）
 static bool ShortcutCtrlDown()
@@ -170,6 +171,13 @@ LRESULT CALLBACK DrawpadHookCallback(int nCode, WPARAM wParam, LPARAM lParam)
 		// 这样设置界面异常关闭时也不会让全局键盘一直被吞
 		static chrono::steady_clock::time_point shortcutCaptureStartHook;
 		static bool shortcutCaptureHookActive = false;
+		static unsigned shortcutCaptureLastSession = 0;
+		const unsigned shortcutCaptureCurrentSession = shortcutCaptureSession.load();
+		if (shortcutCaptureCurrentSession != shortcutCaptureLastSession)
+		{
+			shortcutCaptureLastSession = shortcutCaptureCurrentSession;
+			shortcutCaptureHookActive = false;
+		}
 		if (shortcutCaptureAction.load() >= 0 && shortcutCaptureVk.load() == 0)
 		{
 			if (!shortcutCaptureHookActive)
@@ -197,6 +205,13 @@ LRESULT CALLBACK DrawpadHookCallback(int nCode, WPARAM wParam, LPARAM lParam)
 			// 切换选择/批注：支持"只按修饰键组合"（默认 Ctrl+Win+Alt）
 			static bool toggleCaptureActive = false;
 			static unsigned toggleCaptureModsHeld = 0;
+			static unsigned toggleCaptureSession = 0;
+			if (shortcutCaptureSession.load() != toggleCaptureSession)
+			{
+				toggleCaptureSession = shortcutCaptureSession.load();
+				toggleCaptureActive = false;
+				toggleCaptureModsHeld = 0;
+			}
 			if (shortcutCaptureAction.load() == ShortcutActionToggleMode)
 			{
 				if (!toggleCaptureActive)

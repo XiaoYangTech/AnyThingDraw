@@ -48,6 +48,7 @@ void DrawpadInstallHook();
 extern ATDrawAtomic<int> shortcutCaptureAction;
 extern ATDrawAtomic<unsigned> shortcutCaptureVk;   // 捕获到的 vk；0xFFFFFFFF 表示取消
 extern ATDrawAtomic<unsigned> shortcutCaptureMods; // bit0 ctrl bit1 shift bit2 alt bit3 win
+extern ATDrawAtomic<unsigned> shortcutCaptureSession; // 每次开始捕获自增，用于重置钩子超时状态
 
 void ResetPrepareCanvas();
 int drawpad_main();

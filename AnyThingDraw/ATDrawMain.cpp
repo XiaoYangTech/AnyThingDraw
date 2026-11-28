@@ -78,6 +78,56 @@ shared_ptr<spdlog::logger> ATDrawLogger;
 ATDrawAtomic<bool> useMouseInput;
 
 // 程序入口点
+// ===== 极限性能绘图自动默认：按物理核心数与内存判断 =====
+static int GetPhysicalCoreCount()
+{
+	DWORD bufferLength = 0;
+	GetLogicalProcessorInformation(nullptr, &bufferLength);
+	if (bufferLength == 0) return 0;
+
+	std::vector<unsigned char> buffer(bufferLength);
+	if (!GetLogicalProcessorInformation(reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION>(buffer.data()), &bufferLength))
+		return 0;
+
+	int coreCount = 0;
+	const DWORD entryCount = bufferLength / sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION);
+	auto* entries = reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION>(buffer.data());
+	for (DWORD i = 0; i < entryCount; i++)
+	{
+		if (entries[i].Relationship == RelationProcessorCore) coreCount++;
+	}
+	return coreCount;
+}
+
+static unsigned long long GetTotalPhysicalMemoryMB()
+{
+	MEMORYSTATUSEX status = { 0 };
+	status.dwLength = sizeof(status);
+	if (!GlobalMemoryStatusEx(&status)) return 0;
+	return status.ullTotalPhys / (1024ull * 1024ull);
+}
+
+// 物理核心 >= 6 且内存 >= 8GB：默认开启极限性能绘图
+static bool IsSuperDrawRecommendedMachine()
+{
+	const int physicalCores = GetPhysicalCoreCount();
+	const unsigned long long memoryMB = GetTotalPhysicalMemoryMB();
+	return physicalCores >= 6 && memoryMB >= 8ull * 1024ull;
+}
+
+// 首次运行（或旧配置没有标记）时按硬件自动设置一次；之后尊重用户手动选择
+static void ApplySuperDrawAutoDefault()
+{
+	if (setlist.performanceSetting.superDrawAutoConfigured) return;
+
+	const bool recommended = IsSuperDrawRecommendedMachine();
+	setlist.performanceSetting.superDraw = recommended;
+	setlist.performanceSetting.superDrawAutoConfigured = true;
+
+	ATDrawLogger->info("[主线程][ATDrawMain] 自动设置极限性能绘图：" + string(recommended ? "开启" : "关闭")
+		+ "（物理核心 " + to_string(GetPhysicalCoreCount()) + "，内存 " + to_string(GetTotalPhysicalMemoryMB()) + " MB）");
+}
+
 int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR lpCmdLine, int /*nCmdShow*/)
 {
 	{
@@ -468,6 +518,7 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 				setlist.performanceSetting.preparationQuantity = 2;
 				setlist.performanceSetting.drawpadFps = 72;
 				setlist.performanceSetting.superDraw = false;
+				setlist.performanceSetting.superDrawAutoConfigured = false;
 			}
 			// 预设
 			{
@@ -588,6 +639,10 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 
 			}
 			else ReadSetting();
+
+			// 首次运行按硬件自动决定是否开启极限性能绘图
+			ApplySuperDrawAutoDefault();
+
 			WriteSetting();
 		}
 

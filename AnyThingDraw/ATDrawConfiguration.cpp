@@ -230,6 +230,8 @@ bool ReadSetting()
 
 			if (setlistVal["Performance"].isMember("SuperDrawBeta2") && setlistVal["Performance"]["SuperDrawBeta2"].isBool())
 				setlist.performanceSetting.superDraw = setlistVal["Performance"]["SuperDrawBeta2"].asBool();
+			if (setlistVal["Performance"].isMember("SuperDrawAutoV1") && setlistVal["Performance"]["SuperDrawAutoV1"].isBool())
+				setlist.performanceSetting.superDrawAutoConfigured = setlistVal["Performance"]["SuperDrawAutoV1"].asBool();
 		}
 		if (setlistVal.isMember("Preset") && setlistVal["Preset"].isObject())
 		{
@@ -446,6 +448,7 @@ bool WriteSetting()
 			setlistVal["Performance"]["PreparationQuantity"] = Json::Value(setlist.performanceSetting.preparationQuantity);
 
 			setlistVal["Performance"]["SuperDrawBeta2"] = Json::Value(setlist.performanceSetting.superDraw);
+			setlistVal["Performance"]["SuperDrawAutoV1"] = Json::Value(setlist.performanceSetting.superDrawAutoConfigured);
 		}
 		{
 			setlistVal["Preset"]["MemoryWidth"] = Json::Value(setlist.presetSetting.memoryWidth);

@@ -1603,7 +1603,7 @@ void SettingMain()
 							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(249, 249, 249, 128));
 							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(249, 249, 249, 77));
 							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 228));
-							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(0, 0, 0, 15));
+							ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(0, 0, 0, 15));
 							if (ImGui::Button("手动更新", { 100.0f * settingGlobalScale,30.0f * settingGlobalScale }))
 							{
 								if (!latestDownloadUrl.empty()) ShellExecuteW(NULL, NULL, latestDownloadUrl.c_str(), NULL, NULL, SW_SHOWNORMAL);
@@ -3660,7 +3660,7 @@ void SettingMain()
 						PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 						PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
 						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(255, 255, 255, 0));
-						ImGui::BeginChild("预设#1", { 750.0f * settingGlobalScale,325.0f * settingGlobalScale }, false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+						ImGui::BeginChild("预设#1", { 750.0f * settingGlobalScale,278.0f * settingGlobalScale }, false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
 						{
 							ImGui::SetCursorPos({ 0.0f * settingGlobalScale, 0.0f * settingGlobalScale });
@@ -3674,7 +3674,7 @@ void SettingMain()
 							PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 							PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 4.0f);
 							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(251, 251, 251, 255));
-							ImGui::BeginChild("预设#11", { 750.0f * settingGlobalScale,290.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+							ImGui::BeginChild("预设#11", { 750.0f * settingGlobalScale,243.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
 							float cursosPosY = 0;
 							{
@@ -3799,8 +3799,9 @@ void SettingMain()
 							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(120, 120, 120, 255));
 							ImGui::TextUnformatted("每天 0 点自动把画笔恢复为红色，粗细恢复为下方设定值，防止画笔被随意修改。");
 
+							ImVec2 dailyRefreshSliderMin = { 0.0f, 0.0f }, dailyRefreshSliderMax = { 0.0f, 0.0f };
 							// 刷新粗细（样式对齐"落笔预备"滑条）
-							float dailyRefreshRowY = ImGui::GetCursorPosY() + 6.0f * settingGlobalScale;
+							float dailyRefreshRowY = ImGui::GetCursorPosY() + 18.0f * settingGlobalScale;
 							{
 								ImGui::SetCursorPos({ 20.0f * settingGlobalScale, dailyRefreshRowY + 7.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
@@ -3816,9 +3817,11 @@ void SettingMain()
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_FrameBgActive, IM_COL32(249, 249, 249, 77));
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_SliderGrab, IM_COL32(0, 95, 184, 255));
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, IM_COL32(0, 95, 184, 230));
-								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(0, 0, 0, 15));
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(239, 239, 239, 255));
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_BorderShadow, IM_COL32(0, 0, 0, 0));
 								PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 6.0f * settingGlobalScale));
 								ImGui::SliderFloat("##每日刷新画笔粗细", &PresetSetting.DailyRefreshBrushWidth, 1.0f, 30.0f, "");
+								dailyRefreshSliderMin = ImGui::GetItemRectMin(); dailyRefreshSliderMax = ImGui::GetItemRectMax();
 								PresetSetting.DailyRefreshBrushWidth = round(PresetSetting.DailyRefreshBrushWidth);
 								ImGui::PopItemWidth();
 								if (setlist.presetSetting.dailyRefreshBrushWidth != PresetSetting.DailyRefreshBrushWidth)
@@ -3833,7 +3836,7 @@ void SettingMain()
 								int dailyRefreshWidth = static_cast<int>(PresetSetting.DailyRefreshBrushWidth);
 								string temp = vformat("{} px", make_format_args(dailyRefreshWidth));
 								ImVec2 tempVec = ImGui::CalcTextSize(temp.c_str());
-								ImGui::SameLine(); ImGui::SetCursorPos({ ImGui::GetCursorPosX() - 15.0f * settingGlobalScale - tempVec.x, dailyRefreshRowY + 15.0f * settingGlobalScale + (30.0f * settingGlobalScale - tempVec.y) / 2.0f });
+								ImGui::SetCursorScreenPos({ dailyRefreshSliderMax.x - 15.0f * settingGlobalScale - tempVec.x, dailyRefreshSliderMin.y + (dailyRefreshSliderMax.y - dailyRefreshSliderMin.y - tempVec.y) / 2.0f });
 								ImGui::TextUnformatted(temp.c_str());
 							}
 								}
@@ -4225,13 +4228,13 @@ void SettingMain()
 
 							PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 							PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
-							ImGui::BeginChild("极限性能绘图-介绍", { 710.0f * settingGlobalScale,50.0f * settingGlobalScale }, false);
+							ImGui::BeginChild("极限性能绘图-介绍", { 710.0f * settingGlobalScale,75.0f * settingGlobalScale }, false);
 
 							{
 								ImFontMain->Scale = 0.5f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(120, 120, 120, 255));
 
-								ImGui::TextWrapped("仅适用于拥有强大处理器的设备（重要！否则将引起卡顿）。 在绘制模式下取消画布渲染间隔，额外性能开销都仅在绘制中产生（即非选择状态下）。 如果发现绘制延迟高、不跟手，请关闭此选项。");
+								ImGui::TextWrapped("物理核心 ≥ 6 且内存 ≥ 8GB 的电脑首次运行会自动开启，可随时手动关闭。 在绘制模式下取消画布渲染间隔，额外开销仅在绘制中产生（非选择状态）。 如果绘制延迟高、不跟手，请关闭此选项。");
 							}
 
 							{
@@ -7054,11 +7057,19 @@ void SettingMain()
 								case VK_END: return L"End";
 								case VK_INSERT: return L"Insert";
 								case VK_DELETE: return L"Delete";
+								case VK_LWIN: return L"Win";
+								case VK_RWIN: return L"Win";
+								case VK_APPS: return L"菜单";
+								case VK_CAPITAL: return L"CapsLock";
+								case VK_NUMLOCK: return L"NumLock";
+								case VK_SCROLL: return L"ScrollLock";
+								case VK_SNAPSHOT: return L"PrintScreen";
+								case VK_PAUSE: return L"Pause";
 								default: break;
 								}
 								if (vk >= VK_F1 && vk <= VK_F12) return L"F" + to_wstring(vk - VK_F1 + 1);
 								if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return wstring(1, static_cast<wchar_t>(vk));
-								return L"VK" + to_wstring(vk);
+								return L"未知键(" + to_wstring(vk) + L")";
 							};
 							auto shortcutText = [&](int action) -> wstring
 							{
@@ -7084,6 +7095,8 @@ void SettingMain()
 								return text.empty() ? L"未绑定" : text;
 							};
 							
+							static wstring shortcutConflictText;	// 快捷键冲突/不支持提示
+							static chrono::steady_clock::time_point shortcutConflictTime;
 							// 捕获按键结果（由全局键盘钩子写入）
 							static chrono::steady_clock::time_point shortcutCaptureStart;
 							if (shortcutCaptureAction >= 0)
@@ -7099,6 +7112,69 @@ void SettingMain()
 									unsigned captureVk = shortcutCaptureVk.load();
 									unsigned captureMods = shortcutCaptureMods.load();
 									if (captureVk == 0xFFFFFFFEu) captureVk = 0;	// 纯修饰键组合
+									// 冲突/不支持按键检测
+									bool captureConflict = false;
+									wstring captureConflictReason;
+									if (captureVk != 0)
+									{
+										const bool ctrl = (captureMods & 1) != 0;
+										const bool shift = (captureMods & 2) != 0;
+										const bool alt = (captureMods & 4) != 0;
+										const bool win = (captureMods & 8) != 0;
+										auto sameBinding = [&](const auto& binding)
+										{
+											return binding.vk[0].load() == static_cast<int>(captureVk)
+												&& binding.ctrl[0].load() == ctrl && binding.shift[0].load() == shift
+												&& binding.alt[0].load() == alt && binding.win[0].load() == win;
+										};
+										// 不支持的系统/无效按键
+										if (captureVk < 8 || captureVk == 229 || captureVk == 231 || captureVk == 232)
+										{
+											captureConflict = true;
+											captureConflictReason = L"该按键不支持作为快捷键（VK" + to_wstring(captureVk) + L"）";
+										}
+										// 与其它可修改快捷键冲突
+										if (!captureConflict && captureAction != 0 && sameBinding(setlist.shortcut.freeze)) { captureConflict = true; captureConflictReason = L"已被「冻屏」使用"; }
+										if (!captureConflict && captureAction != 1 && sameBinding(setlist.shortcut.penetrate)) { captureConflict = true; captureConflictReason = L"已被「鼠标穿透」使用"; }
+										if (!captureConflict && captureAction != 6 && sameBinding(setlist.shortcut.toggleMode)) { captureConflict = true; captureConflictReason = L"已被「切换选择和批注」使用"; }
+										// 与固定快捷键冲突
+										if (!captureConflict && ctrl && !shift && !alt && !win && captureVk == 'Z') { captureConflict = true; captureConflictReason = L"已被固定快捷键「撤销 Ctrl+Z」使用"; }
+										if (!captureConflict && !ctrl && !shift && !alt && !win && captureVk == VK_ESCAPE) { captureConflict = true; captureConflictReason = L"已被固定快捷键「结束放映 Esc」使用"; }
+										if (!captureConflict && !ctrl && !shift && !alt && !win &&
+											(captureVk == VK_PRIOR || captureVk == VK_LEFT || captureVk == VK_UP || captureVk == VK_BACK))
+										{ captureConflict = true; captureConflictReason = L"已被固定快捷键「上一页」使用"; }
+										if (!captureConflict && !ctrl && !shift && !alt && !win &&
+											(captureVk == VK_NEXT || captureVk == VK_SPACE || captureVk == VK_RIGHT || captureVk == VK_DOWN || captureVk == VK_RETURN))
+										{ captureConflict = true; captureConflictReason = L"已被固定快捷键「下一页」使用"; }
+										// 与其它软件的系统级热键冲突（RegisterHotKey 测试）
+										if (!captureConflict && captureVk != 0)
+										{
+											UINT otherAppMods = 0;
+											if (ctrl) otherAppMods |= MOD_CONTROL;
+											if (shift) otherAppMods |= MOD_SHIFT;
+											if (alt) otherAppMods |= MOD_ALT;
+											if (win) otherAppMods |= MOD_WIN;
+											constexpr int hotkeyTestId = 0x4A11;
+											if (RegisterHotKey(nullptr, hotkeyTestId, otherAppMods | MOD_NOREPEAT, captureVk))
+											{
+												UnregisterHotKey(nullptr, hotkeyTestId);
+											}
+											else
+											{
+												captureConflict = true;
+												captureConflictReason = L"该组合已被其它软件或系统占用";
+											}
+										}
+									}
+									if (captureConflict)
+									{
+										shortcutConflictText = L"设置失败：" + captureConflictReason;
+										shortcutConflictTime = chrono::steady_clock::now();
+										shortcutCaptureAction = -1;
+										shortcutCaptureVk = 0;
+									}
+									else
+									{
 									auto assignShortcut = [&](auto& binding)
 									{
 										binding.vk[0] = static_cast<int>(captureVk);
@@ -7121,6 +7197,7 @@ void SettingMain()
 									WriteSetting();
 									shortcutCaptureAction = -1;
 									shortcutCaptureVk = 0;
+									}
 								}
 								else if (chrono::duration_cast<chrono::seconds>(chrono::steady_clock::now() - shortcutCaptureStart).count() > 10)
 								{
@@ -7146,16 +7223,28 @@ void SettingMain()
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(224, 224, 224, 255));
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(210, 210, 210, 255));
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 220));
-								if (ImGui::Button(shortcutButtonLabel.c_str(), { 200.0f * settingGlobalScale, 34.0f * settingGlobalScale }))
+								const bool shortcutButtonClicked = ImGui::Button(shortcutButtonLabel.c_str(), { 200.0f * settingGlobalScale, 34.0f * settingGlobalScale });
 								PushStyleColorNum -= 4, ImGui::PopStyleColor(4);
+								if (shortcutButtonClicked)
+								
 								{
 									shortcutCaptureVk = 0;
 									shortcutCaptureMods = 0;
+									shortcutCaptureSession = shortcutCaptureSession.load() + 1;
 									shortcutCaptureAction = shortcutIndex;
 									shortcutCaptureStart = chrono::steady_clock::now();
 								}
 							}
+							ImGui::SetCursorPos({ 20.0f * settingGlobalScale, 400.0f * settingGlobalScale });
+							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(120, 120, 120, 255));
+							ImGui::TextUnformatted("改键会自动检测冲突：与其它可改快捷键或固定快捷键重复时会被拒绝。");
 							ImGui::SetCursorPos({ 20.0f * settingGlobalScale, 470.0f * settingGlobalScale });
+							if (!shortcutConflictText.empty() && chrono::duration_cast<chrono::seconds>(chrono::steady_clock::now() - shortcutConflictTime).count() < 6)
+							{
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(196, 43, 28, 255));
+								ImGui::SetCursorPos({ 20.0f * settingGlobalScale, 430.0f * settingGlobalScale });
+								ImGui::TextUnformatted(utf16ToUtf8(shortcutConflictText).c_str());
+							}
 							ImGui::TextUnformatted("撤销（Ctrl + Z）、结束放映（Esc）、翻页键为固定快捷键，不支持修改。");
 						}
 
