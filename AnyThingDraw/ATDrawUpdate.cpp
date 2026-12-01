@@ -487,10 +487,8 @@ ATDrawAtomic<int> downloadLine = 1;
 void AutomaticUpdate()
 {
 	bool state = true;
-	bool update = true;
-
 	bool against = false;
-	int updateTimes = 0;
+	int failStreak = 0;
 
 	UpdateTargetSnapshot updateTarget = GetUpdateTargetSnapshot();
 	string updateArch = updateTarget.architecture;
@@ -498,8 +496,7 @@ void AutomaticUpdate()
 	EditionInfoClass editionInfo;
 	using enum AutomaticUpdateStateEnum;
 
-updateStart:
-	for (updateTimes = 0; !offSignal && updateTimes < 3; updateTimes++)
+	for (; !offSignal;)
 	{
 		AutomaticUpdateState = UpdateObtainInformation;
 
@@ -509,9 +506,10 @@ updateStart:
 		updateTarget = GetUpdateTargetSnapshot();
 		updateArch = updateTarget.architecture;
 
-		//获取最新版本信息
+		// 获取最新版本信息
 		if (state)
 		{
+			if (ATDrawLogger) ATDrawLogger->info("[自动更新] 开始检查更新：当前版本 " + utf16ToUtf8(editionDate) + "，目标架构 " + updateArch);
 			editionInfo = GetEditionInfo(updateArch);
 
 			if (editionInfo.errorCode != 200)
@@ -520,10 +518,16 @@ updateStart:
 				if (editionInfo.errorCode == 1) AutomaticUpdateState = UpdateInformationFail;
 				else if (editionInfo.errorCode == 2) AutomaticUpdateState = UpdateInformationDamage;
 				else AutomaticUpdateState = UpdateInformationUnStandardized;
+
+				if (ATDrawLogger) ATDrawLogger->warn("[自动更新] 检查更新失败，错误码 " + to_string(editionInfo.errorCode) + "（1=请求失败，2=返回内容损坏，3=返回内容不符合规范）");
+			}
+			else if (ATDrawLogger)
+			{
+				ATDrawLogger->info("[自动更新] 云端最新版本 " + utf16ToUtf8(editionInfo.editionDate));
 			}
 		}
 
-		//下载最新版本
+		// 下载最新版本
 		if (state && editionInfo.editionDate != L"" && ((IsNewerVersion(editionInfo.editionDate, editionDate) && GetUpdateTargetSnapshot().enableAutoUpdate) || mandatoryUpdate))
 		{
 			if (editionInfo.path_size > 0 && !editionInfo.path[0].empty())
@@ -533,56 +537,69 @@ updateStart:
 					// 该版本的更新包已下载：等下次启动软件时自动安装
 					AutomaticUpdateState = UpdateRestart;
 					state = false;
+					if (ATDrawLogger) ATDrawLogger->info("[自动更新] 新版本安装包已就绪，等待下次启动安装");
 				}
 				else
 				{
 					// 亿方智云按架构返回了 NSIS 安装包：下载并记录为待更新
+					if (ATDrawLogger) ATDrawLogger->info("[自动更新] 开始下载安装包：" + editionInfo.path[0]);
 					AutomaticUpdateState = DownloadNewInstaller(&downloadNewProgramState, editionInfo, editionInfo.path[0], updateArch);
 					state = false;
+
+					if (AutomaticUpdateState == UpdateRestart)
+					{
+						if (ATDrawLogger) ATDrawLogger->info("[自动更新] 安装包下载完成，等待下次启动安装");
+					}
+					else if (AutomaticUpdateState == UpdateDownloadDamage)
+					{
+						if (ATDrawLogger) ATDrawLogger->warn("[自动更新] 安装包下载完成但校验失败（大小或 SHA256 不匹配）");
+					}
+					else if (ATDrawLogger)
+					{
+						ATDrawLogger->warn("[自动更新] 安装包下载失败");
+					}
 				}
 			}
 			else
 			{
-				// 云端暂无匹配当前处理器的安装包：提示新版本，由用户点击"手动更新"打开更新页
+				// 云端暂无匹配当前处理器的安装包：提示新版本，由用户点击“手动更新”打开更新页
 				AutomaticUpdateState = UpdateNew;
 				state = false;
+				if (ATDrawLogger) ATDrawLogger->warn("[自动更新] 云端未提供当前架构的安装包，只能手动下载");
 			}
 		}
-
 		else if (state && editionInfo.editionDate != L"")
 		{
-			if (IsNewerVersion(editionInfo.editionDate, editionDate)) AutomaticUpdateState = UpdateNew;
-			else if (IsNewerVersion(editionDate, editionInfo.editionDate)) AutomaticUpdateState = UpdateNewer;
-			else AutomaticUpdateState = UpdateLatest;
+			if (IsNewerVersion(editionInfo.editionDate, editionDate))
+			{
+				AutomaticUpdateState = UpdateNew;
+				if (ATDrawLogger) ATDrawLogger->info("[自动更新] 发现新版本，但自动更新已关闭，仅提示手动下载（可在设置-软件版本中开启“自动更新(静默)”）");
+			}
+			else if (IsNewerVersion(editionDate, editionInfo.editionDate))
+			{
+				AutomaticUpdateState = UpdateNewer;
+				if (ATDrawLogger) ATDrawLogger->info("[自动更新] 当前版本高于云端最新版本");
+			}
+			else
+			{
+				AutomaticUpdateState = UpdateLatest;
+				if (ATDrawLogger) ATDrawLogger->info("[自动更新] 当前已是最新版本");
+			}
 		}
 
-		if (against && !mandatoryUpdate)
-		{
-			for (int i = 1; i <= 10; i++)
-			{
-				if (offSignal) break;
-				if (AutomaticUpdateState == UpdateNotStarted || AutomaticUpdateState == UpdateObtainInformation) break;
+		if (against) failStreak++;
+		else failStreak = 0;
 
+		// 失败后的重试间隔：前 3 次每 10 秒，之后每 10 分钟；正常情况每 30 分钟复查一次。
+		// 旧实现失败 3 次后会永久停止检查（直到重启软件），网络启动慢时会一直停在“手动下载”。
+		{
+			const int waitSeconds = against ? (failStreak <= 3 ? 10 : 600) : 1800;
+			if (against && ATDrawLogger) ATDrawLogger->warn("[自动更新] " + to_string(waitSeconds) + " 秒后重试检查更新");
+			for (int i = 1; i <= waitSeconds && !offSignal; i++)
+			{
+				if (AutomaticUpdateState == UpdateNotStarted || AutomaticUpdateState == UpdateObtainInformation) break;
 				this_thread::sleep_for(chrono::seconds(1));
 			}
 		}
-		else
-		{
-			against = mandatoryUpdate = false;
-			for (int i = 1; i <= 1800; i++)
-			{
-				if (offSignal) break;
-				if (AutomaticUpdateState == UpdateNotStarted || AutomaticUpdateState == UpdateObtainInformation) break;
-
-				this_thread::sleep_for(chrono::seconds(1));
-			}
-			updateTimes = 0;
-		}
-	}
-
-	for (; !offSignal;)
-	{
-		if (AutomaticUpdateState == UpdateNotStarted || AutomaticUpdateState == UpdateObtainInformation) goto updateStart;
-		this_thread::sleep_for(chrono::seconds(1));
 	}
 }
