@@ -26,7 +26,7 @@ Unicode true
   !define ARCH "x64"
 !endif
 !ifndef APPVERSION
-  !define APPVERSION "1.1.3"
+  !define APPVERSION "1.1.4"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "."
