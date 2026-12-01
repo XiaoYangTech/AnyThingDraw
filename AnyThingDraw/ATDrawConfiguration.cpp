@@ -72,33 +72,75 @@ bool UnOccupyFile(HANDLE* hFile)
 SetListStruct setlist;
 shared_mutex setlistUpdateMutex;
 Json::Value setlistVal;
+// settings.json 的读改写必须串行：ReadSetting / WriteSetting / PptCom* / GetMemory / SetMemory
+// 会分别被设置页、画笔线程、PPT 联动线程调用，并发读写会互相踩踏（写入失败后静默丢设置）
+static mutex settingsFileMutex;
+static bool unifiedRootLoadFailed = false;	// 旧配置存在但读不出来：本次写入必须放弃，避免把整份配置覆盖成空
 // 统一设置文件：deploy / pptcom / memory 合并到 userDataPath\settings.json
-// 统一设置文件根对象：仅启动时加载一次，之后所有写函数都基于同一份内存对象合并，
-// 避免"读取旧副本 -> 写回"把其它写函数的改动覆盖掉（PPT/白板/画笔记忆设置丢失的根因）
+// 统一设置文件根对象：启动后只在第一次写入前加载一次，之后所有写函数都基于同一份内存对象合并，
+// 避免"读取旧副本 -> 写回"把其它写函数的改动覆盖掉（PPT/白板/画笔记忆设置丢失的根因）。
+// 注意：调用方必须已持有 settingsFileMutex，并且必须在打开写句柄之前调用本函数。
+// 旧实现把本函数放在 OccupyFileForWrite 之后：首次启动时自己的独占写句柄会让这里读文件失败
+//（ERROR_SHARING_VIOLATION），缓存被当成空对象，第一次 WriteSetting 就把 Draw.*（画笔粗细/颜色）
+// 和 PPT 工具栏设置整组从 settings.json 抹掉——这是"画笔粗细不保存 / 每日刷新失效"的根因。
 static Json::Value& UnifiedRoot()
 {
 	static bool loaded = false;
 	static Json::Value cache;
 	if (loaded) return cache;
-	loaded = true;
 
-	HANDLE h = NULL;
-	if (!OccupyFileForRead(&h, userDataPath + L"settings.json")) return cache;
+	unifiedRootLoadFailed = false;
+	const wstring settingsPath = userDataPath + L"settings.json";
+	HANDLE h = CreateFileW(
+		settingsPath.c_str(),
+		GENERIC_READ,
+		FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+		NULL,
+		OPEN_EXISTING,
+		FILE_ATTRIBUTE_NORMAL,
+		NULL);
+	if (h == INVALID_HANDLE_VALUE)
+	{
+		// 首次运行还没有配置文件：按空配置处理；其它错误保留 loaded=false，稍后重试
+		const DWORD err = GetLastError();
+		if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND) loaded = true;
+		else unifiedRootLoadFailed = true;
+		return cache;
+	}
+
 	LARGE_INTEGER sz = {};
-	if (!GetFileSizeEx(h, &sz) || sz.QuadPart <= 0) { UnOccupyFile(&h); return cache; }
+	if (!GetFileSizeEx(h, &sz))
+	{
+		UnOccupyFile(&h);
+		unifiedRootLoadFailed = true;
+		return cache;
+	}
+	if (sz.QuadPart <= 0)
+	{
+		UnOccupyFile(&h);
+		loaded = true;
+		return cache;
+	}
+
 	DWORD n = static_cast<DWORD>(sz.QuadPart);
 	string s(n, '\0');
 	DWORD read = 0;
 	SetFilePointer(h, 0, NULL, FILE_BEGIN);
 	bool ok = ReadFile(h, &s[0], n, &read, NULL) && read == n;
 	UnOccupyFile(&h);
-	if (!ok) return cache;
+	if (!ok)
+	{
+		unifiedRootLoadFailed = true;
+		return cache;
+	}
+
 	if (s.size() >= 3 && static_cast<unsigned char>(s[0]) == 0xEF) s = s.substr(3);
 	Json::CharReaderBuilder rb;
 	unique_ptr<Json::CharReader> reader(rb.newCharReader());
 	string errs;
 	Json::Value parsed;
 	if (reader->parse(s.data(), s.data() + s.size(), &parsed, &errs) && parsed.isObject()) cache = parsed;
+	loaded = true;	// 文件已成功读取（内容损坏也按空配置处理，避免每次写都反复重试）
 	return cache;
 }
 static void MergeJsonValue(Json::Value& root, const Json::Value& add)
@@ -111,6 +153,8 @@ static void MergeJsonValue(Json::Value& root, const Json::Value& add)
 }
 bool ReadSetting()
 {
+	lock_guard<mutex> settingsLock(settingsFileMutex);
+
 	HANDLE fileHandle = NULL;
 	if (!OccupyFileForRead(&fileHandle, userDataPath + L"settings.json"))
 	{
@@ -397,6 +441,12 @@ bool ReadSetting()
 }
 bool WriteSetting()
 {
+	lock_guard<mutex> settingsLock(settingsFileMutex);
+
+	// 必须在打开写句柄之前加载旧配置，否则首次写入会读不到旧文件而把其它分组抹掉
+	Json::Value& unifiedRoot = UnifiedRoot();
+	if (unifiedRootLoadFailed) return false;
+
 	// 始终重建输出补丁：避免把启动时读入的旧快照整块合并回去，覆盖其它写函数（如 PPT 配置）的改动
 	setlistVal.clear();
 	bool enableAutoUpdate;
@@ -575,7 +625,6 @@ bool WriteSetting()
 	}
 
 	Json::StreamWriterBuilder writerBuilder;
-	Json::Value& unifiedRoot = UnifiedRoot();
 	MergeJsonValue(unifiedRoot, setlistVal);
 	string jsonContent = "\xEF\xBB\xBF" + Json::writeString(writerBuilder, unifiedRoot);
 
@@ -593,6 +642,8 @@ bool WriteSetting()
 PptComSetListStruct pptComSetlist;
 bool PptComReadSetting()
 {
+	lock_guard<mutex> settingsLock(settingsFileMutex);
+
 	HANDLE fileHandle = NULL;
 	if (!OccupyFileForRead(&fileHandle, userDataPath + L"settings.json"))
 	{
@@ -681,6 +732,8 @@ bool PptComReadSetting()
 }
 bool PptComReadSettingPositionOnly()
 {
+	lock_guard<mutex> settingsLock(settingsFileMutex);
+
 	HANDLE fileHandle = NULL;
 	if (!OccupyFileForRead(&fileHandle, userDataPath + L"settings.json"))
 	{
@@ -739,6 +792,12 @@ bool PptComReadSettingPositionOnly()
 }
 bool PptComWriteSetting()
 {
+	lock_guard<mutex> settingsLock(settingsFileMutex);
+
+	// 必须早于 OccupyFileForWrite：先读旧配置进缓存，再合并本次 PPT 设置
+	Json::Value& unifiedRoot = UnifiedRoot();
+	if (unifiedRootLoadFailed) return false;
+
 	Json::Value updateVal;
 	{
 		updateVal["FixedHandWriting"] = Json::Value(pptComSetlist.fixedHandWriting);
@@ -783,7 +842,6 @@ bool PptComWriteSetting()
 	}
 
 	Json::StreamWriterBuilder writerBuilder;
-	Json::Value& unifiedRoot = UnifiedRoot();
 	MergeJsonValue(unifiedRoot, updateVal);
 	string jsonContent = "\xEF\xBB\xBF" + Json::writeString(writerBuilder, unifiedRoot);
 
@@ -866,6 +924,8 @@ bool DdbWriteInteraction(bool change, bool close)
 
 bool GetMemory()
 {
+	lock_guard<mutex> settingsLock(settingsFileMutex);
+
 	HANDLE fileHandle = NULL;
 	if (!OccupyFileForRead(&fileHandle, userDataPath + L"settings.json"))
 	{
@@ -958,6 +1018,12 @@ bool GetMemory()
 }
 bool SetMemory()
 {
+	lock_guard<mutex> settingsLock(settingsFileMutex);
+
+	// 必须早于 OccupyFileForWrite：先读旧配置进缓存，再合并画笔记忆
+	Json::Value& unifiedRoot = UnifiedRoot();
+	if (unifiedRootLoadFailed) return false;
+
 	Json::Value updateVal;
 	{
 		// Draw
@@ -999,7 +1065,6 @@ bool SetMemory()
 	}
 
 	Json::StreamWriterBuilder writerBuilder;
-	Json::Value& unifiedRoot = UnifiedRoot();
 	MergeJsonValue(unifiedRoot, updateVal);
 	string jsonContent = "\xEF\xBB\xBF" + Json::writeString(writerBuilder, unifiedRoot);
 

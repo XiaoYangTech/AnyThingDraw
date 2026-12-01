@@ -528,6 +528,7 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 				setlist.presetSetting.autoDefaultWidth = true;
 				setlist.presetSetting.defaultBrush1Width = 3.0f;
 				setlist.presetSetting.defaultHighlighter1Width = 35.0f;
+				setlist.presetSetting.dailyRefreshEnable = false;
 				setlist.presetSetting.dailyRefreshBrushWidth = 8.0f;
 			}
 

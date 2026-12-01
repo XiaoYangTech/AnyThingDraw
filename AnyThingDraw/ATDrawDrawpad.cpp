@@ -2282,7 +2282,7 @@ int drawpad_main()
 
 		drawingScale = GetDrawingScale();
 		stopTimingError = GetStopTimingError();
-		stateMode.Pen.Brush1.widthPreset = round(3.0f * drawingScale);
+		stateMode.Pen.Brush1.widthPreset = round(4.0f * drawingScale);
 		stateMode.Pen.Highlighter1.widthPreset = round(35.0f * drawingScale);
 
 		if (setlist.presetSetting.autoDefaultWidth)

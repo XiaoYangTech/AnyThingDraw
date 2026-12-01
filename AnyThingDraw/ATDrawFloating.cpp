@@ -5251,7 +5251,7 @@ void MouseInteraction()
 										{
 											if (!m.lbutton)
 											{
-												SetPenWidth(round(3.0f * drawingScale));
+												SetPenWidth(round(4.0f * drawingScale));
 												UIControlTarget[L"RoundRect/PaintThicknessSchedule4a/ellipse"].v = 1;
 
 												break;
