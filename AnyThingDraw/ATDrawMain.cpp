@@ -739,9 +739,13 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPWSTR
 			GetComputerNameW(computerName, &size);
 			std::string deviceName = utf16ToUtf8(computerName);
 			std::string deviceKeyUtf8 = utf16ToUtf8(deviceKey);
+			const std::string machineCode = GetMachineCode();
+			const std::string diskCode = GetDiskCode();
+			ATDrawLogger->info("[主线程][ATDrawMain] 设备标识 machine_code=" + (machineCode.empty() ? "空" : machineCode)
+				+ " disk_code=" + (diskCode.empty() ? "空" : diskCode));
 			for (; !offSignal;)
 			{
-				ReportDevicePing(deviceKeyUtf8, deviceName);
+				ReportDevicePing(deviceKeyUtf8, deviceName, machineCode, diskCode, "v" + utf16ToUtf8(editionDate));
 				for (int i = 0; i < 480 && !offSignal; i++) this_thread::sleep_for(chrono::seconds(1));
 			}
 		}).detach();
