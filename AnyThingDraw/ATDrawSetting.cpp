@@ -974,33 +974,6 @@ void SettingMain()
 					while (PushFontNum) PushFontNum--, ImGui::PopFont();
 				}
 
-				// 风华二号显卡提示横幅（标题栏右侧，不遮挡左侧标题与关闭按钮）
-				if (IsFantasySecondGpu())
-				{
-					ImGui::SetCursorPos({ 200.0f * settingGlobalScale, 3.0f * settingGlobalScale });
-					ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(255, 243, 205, 255));
-					ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(255, 193, 7, 255));
-					ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f * settingGlobalScale);
-					ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-					ImGui::BeginChild("风华二号显卡提示横幅", { 690.0f * settingGlobalScale, 30.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-					{
-						ImFontMain->Scale = 0.42f, PushFontNum++, ImGui::PushFont(ImFontMain);
-						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(139, 87, 0, 255));
-						ImGui::SetCursorPos({ 8.0f * settingGlobalScale, 5.0f * settingGlobalScale });
-						ImGui::TextUnformatted("\ue7ba  检测到风华二号显卡：4K 下可能掉帧/卡顿，建议改用 1080P（悬停查看详情）");
-						{
-							if (PushStyleColorNum >= 0) ImGui::PopStyleColor(PushStyleColorNum), PushStyleColorNum = 0;
-							while (PushFontNum) PushFontNum--, ImGui::PopFont();
-						}
-					}
-					if (ImGui::IsWindowHovered())
-					{
-						ImGui::SetTooltip("当前设备为风华二号显卡，如在4K分辨率下运行本软件会导致屏幕帧率降低至30帧，且整机动画卡顿，建议将分辨率设置为1080P后使用。此问题已经报告给风华创智官方，请等待官方发布新驱动后解决。");
-					}
-					ImGui::EndChild();
-					ImGui::PopStyleVar(2);
-					ImGui::PopStyleColor(2);
-				}
 				
 				// 左侧导航栏
 				{
@@ -1388,7 +1361,7 @@ void SettingMain()
 						ImGui::SetCursorPos({ 170.0f * settingGlobalScale, 42.0f * settingGlobalScale });
 						PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(251, 251, 251, 255));
-						ImGui::BeginChild("主页-提示", { 780.0f * settingGlobalScale,30.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+						ImGui::BeginChild("主页-提示", { 780.0f * settingGlobalScale,(IsFantasySecondGpu() ? 54.0f : 30.0f) * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
 						float cursosPosY = 0;
 						{
@@ -1404,6 +1377,13 @@ void SettingMain()
 							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 255));
 							ImGui::TextUnformatted("推荐使用 1080P 至 1800P 分辨率的显示器，高于此范围可能会影响使用体验。");
 						}
+						if (IsFantasySecondGpu())
+						{
+							ImGui::SetCursorPos({ 36.0f * settingGlobalScale, cursosPosY + 26.0f * settingGlobalScale });
+							ImFontMain->Scale = 0.5f, PushFontNum++, ImGui::PushFont(ImFontMain);
+							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(196, 43, 28, 255));
+							ImGui::TextUnformatted("检测到风华二号显卡：4K 下会掉帧卡顿，建议将分辨率改为 1080P；该问题已报告风华创智，等待新驱动修复。");
+						}
 
 						{
 							if (PushStyleColorNum >= 0) ImGui::PopStyleColor(PushStyleColorNum), PushStyleColorNum = 0;
@@ -1418,17 +1398,18 @@ void SettingMain()
 
 						ImDrawList* draw_list = ImGui::GetWindowDrawList();
 
+						const float heroHeight = (IsFantasySecondGpu() ? 544.0f : 568.0f);
 						ImVec2 p_min = ImVec2(Cx - 4.0f * settingGlobalScale, Cy - 4.0f * settingGlobalScale);
-						ImVec2 p_max = ImVec2(Cx + 780 * settingGlobalScale + 4.0f * settingGlobalScale, Cy + 568 * settingGlobalScale + 4.0f * settingGlobalScale);
+						ImVec2 p_max = ImVec2(Cx + 780 * settingGlobalScale + 4.0f * settingGlobalScale, Cy + heroHeight * settingGlobalScale + 4.0f * settingGlobalScale);
 
 						ImVec2 reg_min = ImVec2(Cx, Cy);
-						ImVec2 reg_max = ImVec2(Cx + 780 * settingGlobalScale, Cy + 568 * settingGlobalScale);
+						ImVec2 reg_max = ImVec2(Cx + 780 * settingGlobalScale, Cy + heroHeight * settingGlobalScale);
 						ImGui::PushClipRect(reg_min, reg_max, true);
 
 						{
 							// 计算图像中心点
 							float Mx = SettingWindowX + Cx + 780.0f / 2.0f;
-							float My = SettingWindowY + Cy + 568.0f / 2.0f;
+							float My = SettingWindowY + Cy + heroHeight / 2.0f;
 
 							// 获取鼠标坐标
 							POINT Pt;
@@ -1499,16 +1480,16 @@ void SettingMain()
 						}
 
 						{
-							ImGui::SetCursorPos({ Cx + 100.0f * settingGlobalScale,Cy + 390.0f * settingGlobalScale });
+							ImGui::SetCursorPos({ Cx + 100.0f * settingGlobalScale,Cy + 360.0f * settingGlobalScale });
 							ImGui::Image((ImTextureID)(intptr_t)TextureSettingSign[3], ImVec2((float)settingSign[3].width, (float)settingSign[3].height));
 
-							ImGui::SetCursorPos({ Cx + 160.0f * settingGlobalScale,Cy + 390.0f * settingGlobalScale });
+							ImGui::SetCursorPos({ Cx + 160.0f * settingGlobalScale,Cy + 360.0f * settingGlobalScale });
 							{
 								ImFontMain->Scale = 0.8f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
 								ImGui::TextUnformatted("小杨聊科技");
 							}
-							ImGui::SetCursorPos({ Cx + 160.0f * settingGlobalScale,Cy + 418.0f * settingGlobalScale });
+							ImGui::SetCursorPos({ Cx + 160.0f * settingGlobalScale,Cy + 388.0f * settingGlobalScale });
 							{
 								ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 0.7f));
@@ -1516,12 +1497,12 @@ void SettingMain()
 							}
 
 							{
-								ImGui::SetCursorPos({ Cx + 106.0f * settingGlobalScale,Cy + 465.0f * settingGlobalScale });
+								ImGui::SetCursorPos({ Cx + 106.0f * settingGlobalScale,Cy + 435.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.9f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
 								ImGui::TextUnformatted("\uf901");
 
-								ImGui::SetCursorPos({ Cx + 160.0f * settingGlobalScale,Cy + 465.0f * settingGlobalScale });
+								ImGui::SetCursorPos({ Cx + 160.0f * settingGlobalScale,Cy + 435.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.8f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_TextLink, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
 								if (ImGui::TextLink("项目GitHub仓库"))
@@ -1531,12 +1512,12 @@ void SettingMain()
 							}
 
 							{
-								ImGui::SetCursorPos({ Cx + 106.0f * settingGlobalScale,Cy + 515.0f * settingGlobalScale });
+								ImGui::SetCursorPos({ Cx + 106.0f * settingGlobalScale,Cy + 485.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.9f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
 								ImGui::TextUnformatted("\uf903");
 
-								ImGui::SetCursorPos({ Cx + 160.0f * settingGlobalScale,Cy + 515.0f * settingGlobalScale });
+								ImGui::SetCursorPos({ Cx + 160.0f * settingGlobalScale,Cy + 485.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.75f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
 								ImGui::TextUnformatted("admin@yfyw.top");
@@ -1544,28 +1525,28 @@ void SettingMain()
 						}
 						{
 							{
-								ImGui::SetCursorPos({ Cx + 448.0f * settingGlobalScale,Cy + 405.0f * settingGlobalScale });
+								ImGui::SetCursorPos({ Cx + 448.0f * settingGlobalScale,Cy + 375.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.95f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
 								ImGui::TextUnformatted("\uf904");
 
-								ImGui::SetCursorPos({ Cx + 500.0f * settingGlobalScale,Cy + 393.0f * settingGlobalScale });
+								ImGui::SetCursorPos({ Cx + 500.0f * settingGlobalScale,Cy + 363.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.8f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
 								ImGui::TextUnformatted("QQ 用户群");
 
-								ImGui::SetCursorPos({ Cx + 500.0f * settingGlobalScale,Cy + 418.0f * settingGlobalScale });
+								ImGui::SetCursorPos({ Cx + 500.0f * settingGlobalScale,Cy + 388.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_TextLink, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 0.7f));
 								ImGui::TextUnformatted("1125655343");
 							}
 							{
-								ImGui::SetCursorPos({ Cx + 447.0f * settingGlobalScale,Cy + 460.0f * settingGlobalScale });
+								ImGui::SetCursorPos({ Cx + 447.0f * settingGlobalScale,Cy + 430.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.95f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
 								ImGui::TextUnformatted("\uf905");
 
-								ImGui::SetCursorPos({ Cx + 500.0f * settingGlobalScale,Cy + 462.0f * settingGlobalScale });
+								ImGui::SetCursorPos({ Cx + 500.0f * settingGlobalScale,Cy + 432.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.8f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_TextLink, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
 								if (ImGui::TextLink("官方哔哩哔哩账号"))
@@ -5251,7 +5232,7 @@ void SettingMain()
 							{
 								PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(255, 244, 206, 255));
-								ImGui::BeginChild("同类软件悬浮窗拦截助手#01", { 750.0f * settingGlobalScale,130.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+								ImGui::BeginChild("同类软件悬浮窗拦截助手#01", { 750.0f * settingGlobalScale,100.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
 								float cursosPosY = 0;
 								{
@@ -5265,7 +5246,7 @@ void SettingMain()
 
 									PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 									PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
-									ImGui::BeginChild("同类软件悬浮窗拦截助手-提示1", { 670.0f * settingGlobalScale,90.0f * settingGlobalScale }, false);
+									ImGui::BeginChild("同类软件悬浮窗拦截助手-提示1", { 670.0f * settingGlobalScale,72.0f * settingGlobalScale }, false);
 
 									{
 										ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
@@ -6528,7 +6509,7 @@ void SettingMain()
 						PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 						PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 4.0f);
 						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(255, 255, 255, 255));
-						ImGui::BeginChild("界面-提示", { 750.0f * settingGlobalScale,80.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+						ImGui::BeginChild("界面-提示", { 750.0f * settingGlobalScale,48.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
 						{
 							ImGui::SetCursorPos({ 20.0f * settingGlobalScale, 16.0f * settingGlobalScale });
@@ -8055,14 +8036,21 @@ void SettingMain()
 
 
 					{
+						// 检查更新按钮：放进不透明白色圆角容器，避免按钮半透明时透出页面背景
 						ImGui::SetCursorPos({ 850.0f * settingGlobalScale, 660.0f * settingGlobalScale });
+						PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+						PushStyleVarNum++, ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f * settingGlobalScale);
+						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(255, 255, 255, 255));
+						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(0, 0, 0, 20));
+						ImGui::BeginChild("更新按钮容器", { 100.0f * settingGlobalScale, 30.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 						ImFontMain->Scale = 0.5f, PushFontNum++, ImGui::PushFont(ImFontMain);
-						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(255, 255, 255, 179));
-						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(249, 249, 249, 128));
-						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(249, 249, 249, 77));
+						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(0, 0, 0, 0));
+						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(0, 0, 0, 12));
+						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(0, 0, 0, 22));
 						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 228));
-						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(0, 0, 0, 15));
-						if (ImGui::Button("检查更新", { 100.0f * settingGlobalScale,30.0f * settingGlobalScale }))
+						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(0, 0, 0, 0));
+						ImGui::SetCursorPos({ 0.0f, 0.0f });
+						if (ImGui::Button("检查更新", { 100.0f * settingGlobalScale, 30.0f * settingGlobalScale }))
 						{
 							if (AutomaticUpdateState == AutomaticUpdateStateEnum::UpdateNotStarted)
 							{
@@ -8070,6 +8058,12 @@ void SettingMain()
 							}
 							else AutomaticUpdateState = UpdateObtainInformation;
 						}
+						{
+							if (PushStyleColorNum >= 0) ImGui::PopStyleColor(PushStyleColorNum), PushStyleColorNum = 0;
+							if (PushStyleVarNum >= 0) ImGui::PopStyleVar(PushStyleVarNum), PushStyleVarNum = 0;
+							while (PushFontNum) PushFontNum--, ImGui::PopFont();
+						}
+						ImGui::EndChild();
 					}
 				}
 

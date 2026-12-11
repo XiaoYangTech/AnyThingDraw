@@ -239,6 +239,9 @@ bool QueryStartupState(wstring path, const wstring& nameclass)
 // 只认硬件 ID，不判断驱动版本；设备名兜底匹配 Fantasy II / 风华二号
 bool IsFantasySecondGpu()
 {
+	// 调试用：用户数据目录存在 mock_fantasy_gpu 文件时强制视为风华二号（仅用于预览提示效果）
+	if (!userDataPath.empty() && _waccess((userDataPath + L"mock_fantasy_gpu").c_str(), 0) == 0) return true;
+
 	DISPLAY_DEVICEW dd = { 0 };
 	dd.cb = sizeof(DISPLAY_DEVICEW);
 	for (DWORD i = 0; EnumDisplayDevicesW(nullptr, i, &dd, 0); i++)
