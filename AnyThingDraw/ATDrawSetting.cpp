@@ -974,6 +974,34 @@ void SettingMain()
 					while (PushFontNum) PushFontNum--, ImGui::PopFont();
 				}
 
+				// 风华二号显卡提示横幅（标题栏右侧，不遮挡左侧标题与关闭按钮）
+				if (IsFantasySecondGpu())
+				{
+					ImGui::SetCursorPos({ 200.0f * settingGlobalScale, 3.0f * settingGlobalScale });
+					ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(255, 243, 205, 255));
+					ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(255, 193, 7, 255));
+					ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f * settingGlobalScale);
+					ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+					ImGui::BeginChild("风华二号显卡提示横幅", { 690.0f * settingGlobalScale, 30.0f * settingGlobalScale }, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+					{
+						ImFontMain->Scale = 0.42f, PushFontNum++, ImGui::PushFont(ImFontMain);
+						PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(139, 87, 0, 255));
+						ImGui::SetCursorPos({ 8.0f * settingGlobalScale, 5.0f * settingGlobalScale });
+						ImGui::TextUnformatted("\ue7ba  检测到风华二号显卡：4K 下可能掉帧/卡顿，建议改用 1080P（悬停查看详情）");
+						{
+							if (PushStyleColorNum >= 0) ImGui::PopStyleColor(PushStyleColorNum), PushStyleColorNum = 0;
+							while (PushFontNum) PushFontNum--, ImGui::PopFont();
+						}
+					}
+					if (ImGui::IsWindowHovered())
+					{
+						ImGui::SetTooltip("当前设备为风华二号显卡，如在4K分辨率下运行本软件会导致屏幕帧率降低至30帧，且整机动画卡顿，建议将分辨率设置为1080P后使用。此问题已经报告给风华创智官方，请等待官方发布新驱动后解决。");
+					}
+					ImGui::EndChild();
+					ImGui::PopStyleVar(2);
+					ImGui::PopStyleColor(2);
+				}
+				
 				// 左侧导航栏
 				{
 					ImFontMain->Scale = 0.5f, PushFontNum++, ImGui::PushFont(ImFontMain);
@@ -4284,7 +4312,7 @@ void SettingMain()
 							{
 								{
 									ImGui::SetCursorPos({ 0, ImGui::GetCursorPosY() });
-									ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
+									ImFontMain->Scale = 0.8f, PushFontNum++, ImGui::PushFont(ImFontMain);
 									PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 255));
 									ImGui::TextUnformatted("PPT演示助手");
 								}
@@ -5194,7 +5222,7 @@ void SettingMain()
 							{
 								{
 									ImGui::SetCursorPos({ 0, ImGui::GetCursorPosY() });
-									ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
+									ImFontMain->Scale = 0.8f, PushFontNum++, ImGui::PushFont(ImFontMain);
 									PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 255));
 									ImGui::TextUnformatted("同类软件悬浮窗拦截助手");
 								}

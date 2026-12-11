@@ -234,3 +234,23 @@ bool QueryStartupState(wstring path, const wstring& nameclass)
 	// 只要注册表里的值包含我们的路径，或者完全相等
 	return (_wcsicmp(regValue, path.c_str()) == 0 || _wcsicmp(regValue, strPathWithQuotes.c_str()) == 0);
 }
+
+// 是否为风华创智「风华二号」显卡：PCI\VEN_1EC8&DEV_9810
+// 只认硬件 ID，不判断驱动版本；设备名兜底匹配 Fantasy II / 风华二号
+bool IsFantasySecondGpu()
+{
+	DISPLAY_DEVICEW dd = { 0 };
+	dd.cb = sizeof(DISPLAY_DEVICEW);
+	for (DWORD i = 0; EnumDisplayDevicesW(nullptr, i, &dd, 0); i++)
+	{
+		dd.cb = sizeof(DISPLAY_DEVICEW);
+
+		const wstring deviceId = dd.DeviceID;
+		if (deviceId.find(L"VEN_1EC8&DEV_9810") != wstring::npos) return true;
+
+		const wstring deviceString = dd.DeviceString;
+		if (deviceString.find(L"Fantasy II") != wstring::npos) return true;
+		if (deviceString.find(L"风华二号") != wstring::npos) return true;
+	}
+	return false;
+}

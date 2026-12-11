@@ -15,3 +15,4 @@ bool isProcessRunning(const std::wstring& processPath);
 
 bool SetStartupState(bool bAutoRun, wstring path, const wstring& nameclass);
 bool QueryStartupState(wstring path, const wstring& nameclass);
+bool IsFantasySecondGpu();	// 是否为风华创智「风华二号」显卡（PCI\VEN_1EC8&DEV_9810）

@@ -134,6 +134,23 @@ x64_done:
   Abort
 arm64_done:
 !endif
+
+  ; ---- 风华二号显卡提示（只认硬件 ID，不看驱动版本；静默安装跳过）----
+  IfSilent gpu_check_done
+  StrCpy $R0 0
+  StrCpy $R4 "SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\"
+gpu_check_loop:
+  EnumRegKey $R1 HKLM "SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}" $R0
+  StrCmp $R1 "" gpu_check_done
+  ReadRegStr $R2 HKLM "$R4$R1" "MatchingDeviceId"
+  StrCpy $R3 $R2 21
+  StrCmp $R3 "PCI\VEN_1EC8&DEV_9810" 0 gpu_check_next
+  MessageBox MB_OK|MB_ICONEXCLAMATION "当前设备为风华二号显卡，如在4K分辨率下运行本软件会导致屏幕帧率降低至30帧，且整机动画卡顿，建议将分辨率设置为1080P后使用。此问题已经报告给风华创智官方，请等待官方发布新驱动后解决。"
+  Goto gpu_check_done
+gpu_check_next:
+  IntOp $R0 $R0 + 1
+  Goto gpu_check_loop
+gpu_check_done:
 FunctionEnd
 
 Section "AnyThingDraw" SecMain
