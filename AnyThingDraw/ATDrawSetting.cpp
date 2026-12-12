@@ -1493,7 +1493,7 @@ void SettingMain()
 							{
 								ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 0.7f));
-								ImGui::TextUnformatted("亿方万能画笔 创始开发者");
+								ImGui::TextUnformatted("亿方万能画笔 开发者");
 							}
 
 							{
@@ -1553,6 +1553,25 @@ void SettingMain()
 								{
 									ShellExecuteW(0, 0, L"https://space.bilibili.com/413043448", 0, 0, SW_SHOW);
 								}
+							{
+								ImGui::SetCursorPos({ Cx + 447.0f * settingGlobalScale, Cy + 480.0f * settingGlobalScale });
+								ImFontMain->Scale = 0.95f, PushFontNum++, ImGui::PushFont(ImFontMain);
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
+								ImGui::TextUnformatted("\uf901");
+							
+								ImGui::SetCursorPos({ Cx + 500.0f * settingGlobalScale, Cy + 470.0f * settingGlobalScale });
+								ImFontMain->Scale = 0.8f, PushFontNum++, ImGui::PushFont(ImFontMain);
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_TextLink, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 1.0f));
+								if (ImGui::TextLink("原项目：智绘教 Inkeys"))
+								{
+									ShellExecuteW(0, 0, L"https://github.com/Alan-CRL/Inkeys", 0, 0, SW_SHOW);
+								}
+							
+								ImGui::SetCursorPos({ Cx + 500.0f * settingGlobalScale, Cy + 493.0f * settingGlobalScale });
+								ImFontMain->Scale = 0.55f, PushFontNum++, ImGui::PushFont(ImFontMain);
+								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(255 / 255.0f, 255 / 255.0f, 255 / 255.0f, 0.7f));
+								ImGui::TextUnformatted("本软件基于其 GPLv3 源码二次开发");
+							}
 							}
 						}
 
@@ -3592,7 +3611,7 @@ void SettingMain()
 								ImGui::SetCursorPos({ 20.0f * settingGlobalScale, cursosPosY + 22.0f * settingGlobalScale });
 								ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
 								PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 255));
-								ImGui::TextUnformatted("绘制时隐藏触控光标(公测版)");
+								ImGui::TextUnformatted("绘制时隐藏触控光标");
 							}
 							{
 								ImGui::SetCursorPos({ 690.0f * settingGlobalScale, cursosPosY + 20.0f * settingGlobalScale });
@@ -4204,7 +4223,7 @@ void SettingMain()
 							ImGui::SetCursorPos({ 20.0f * settingGlobalScale, cursosPosY + 22.0f * settingGlobalScale });
 							ImFontMain->Scale = 0.6f, PushFontNum++, ImGui::PushFont(ImFontMain);
 							PushStyleColorNum++, ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 255));
-							ImGui::TextUnformatted("极限性能绘图(公测版)");
+							ImGui::TextUnformatted("极限性能绘图");
 						}
 						{
 							ImGui::SetCursorPos({ 690.0f * settingGlobalScale, cursosPosY + 20.0f * settingGlobalScale });
